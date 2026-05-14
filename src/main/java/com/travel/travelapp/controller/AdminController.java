@@ -43,6 +43,8 @@ import org.springframework.web.bind.annotation.RestController;
 @SecurityRequirement(name = "bearerAuth")
 public class AdminController {
 
+    private static final int MAX_PAGE_SIZE = 100;
+
     private final AdminService adminService;
     private final BookingService bookingService;
 
@@ -124,7 +126,7 @@ public class AdminController {
             @RequestParam(required = false) BookingStatus status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        return bookingService.getAllBookingsForAdminPaged(status, page, size);
+        return bookingService.getAllBookingsForAdminPaged(status, Math.max(0, page), Math.min(size, MAX_PAGE_SIZE));
     }
 
     @GetMapping("/metrics")

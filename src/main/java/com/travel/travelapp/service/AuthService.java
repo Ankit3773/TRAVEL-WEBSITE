@@ -35,6 +35,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final GoogleIdentityService googleIdentityService;
+    private final EmailService emailService;
 
     @Transactional
     public AuthResponse registerCustomer(RegisterRequest request) {
@@ -50,6 +51,7 @@ public class AuthService {
         user.setActive(true);
 
         AppUser saved = userRepository.save(user);
+        emailService.sendWelcomeEmail(saved.getEmail(), saved.getName());
         return buildAuthResponse(saved);
     }
 
@@ -97,8 +99,10 @@ public class AuthService {
     public AuthResponse authenticateWithGoogle(String credential) {
         GoogleIdentityService.GoogleProfile profile = googleIdentityService.verifyCredential(credential);
 
+        boolean[] isNewUser = {false};
         AppUser user = userRepository.findByEmailIgnoreCase(profile.email())
                 .orElseGet(() -> {
+                    isNewUser[0] = true;
                     AppUser newUser = new AppUser();
                     newUser.setName(resolveGoogleDisplayName(profile));
                     newUser.setEmail(profile.email());
@@ -110,6 +114,10 @@ public class AuthService {
 
         if (!Boolean.TRUE.equals(user.getActive())) {
             throw new BadCredentialsException("Account is inactive");
+        }
+
+        if (isNewUser[0]) {
+            emailService.sendWelcomeEmail(user.getEmail(), user.getName());
         }
 
         return buildAuthResponse(user);
@@ -126,12 +134,11 @@ public class AuthService {
             user.setPasswordResetToken(token);
             user.setPasswordResetTokenExpiresAt(LocalDateTime.now().plusMinutes(RESET_TOKEN_EXPIRY_MINUTES));
             userRepository.save(user);
-            log.info("Password reset token generated for {}: {}", normalizedEmail, token);
+            log.info("Password reset token generated for {} (token prefix: {}...)", normalizedEmail, token.substring(0, 8));
         }
 
         return ForgotPasswordResponse.builder()
                 .message("If that email is registered, password reset instructions have been generated.")
-                .resetToken(token)
                 .build();
     }
 

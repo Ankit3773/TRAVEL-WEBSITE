@@ -32,6 +32,8 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Booking")
 public class BookingController {
 
+    private static final int MAX_PAGE_SIZE = 50;
+
     private final BookingService bookingService;
 
     @GetMapping("/schedules/{scheduleId}/seats")
@@ -87,7 +89,7 @@ public class BookingController {
             @RequestParam(required = false) BookingStatus status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        return bookingService.getMyBookingsPaged(authentication.getName(), status, page, size);
+        return bookingService.getMyBookingsPaged(authentication.getName(), status, Math.max(0, page), Math.min(size, MAX_PAGE_SIZE));
     }
 
     @GetMapping("/bookings/{bookingId}")

@@ -35,5 +35,11 @@ build/
 # Local environment variables
 .env
 
+# SSH / TLS private keys — never commit these
+*.pem
+*.key
+*.p12
+*.jks
+
 # macOS
 .DS_Store

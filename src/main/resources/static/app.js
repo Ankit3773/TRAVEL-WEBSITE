@@ -87,6 +87,17 @@ const state = {
   adminTrendRangeDays: 7
 };
 
+function escapeHtml(str) {
+  if (str == null) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+const e = escapeHtml;
+
 function normalizeBaseUrl(value) {
   if (!value) return '';
   return value.endsWith('/') ? value.slice(0, -1) : value;
@@ -343,7 +354,7 @@ function renderRoutes(routes) {
   elements.routes.innerHTML = routes
     .map(route => `
       <div class="item">
-        <div class="row"><strong>${route.source} -> ${route.destination}</strong><span>${route.distanceKm} km</span></div>
+        <div class="row"><strong>${e(route.source)} -> ${e(route.destination)}</strong><span>${e(route.distanceKm)} km</span></div>
         <div class="row muted"><span>${route.tourismRoute ? 'Tourism route' : 'Regular route'}</span><span>${route.active ? 'Active' : 'Inactive'}</span></div>
       </div>
     `)
@@ -361,7 +372,7 @@ function renderTourismRoutes(routes) {
   elements.tourismRoutes.innerHTML = routes
     .map(route => `
       <div class="item">
-        <div class="row"><strong>${route.source} -> ${route.destination}</strong><span>${route.distanceKm} km</span></div>
+        <div class="row"><strong>${e(route.source)} -> ${e(route.destination)}</strong><span>${e(route.distanceKm)} km</span></div>
         <div class="row muted"><span>Tourism Route</span><span>AC Fleet Circuit</span></div>
       </div>
     `)
@@ -380,13 +391,13 @@ function renderSchedules(schedules) {
       <article class="bus-card">
         <div class="bus-card-top">
           <div>
-            <p class="section-tag">${schedule.route.source} to ${schedule.route.destination}</p>
-            <h4>${schedule.bus.busNumber}</h4>
+            <p class="section-tag">${e(schedule.route.source)} to ${e(schedule.route.destination)}</p>
+            <h4>${e(schedule.bus.busNumber)}</h4>
           </div>
           <strong>${formatAmount(schedule.baseFare)}</strong>
         </div>
         <div class="bus-line">
-          <span class="bus-chip">${schedule.bus.busType}</span>
+          <span class="bus-chip">${e(schedule.bus.busType)}</span>
           <span class="bus-chip">${formatDisplayDate(schedule.travelDate)}</span>
           <span class="bus-chip">${formatTime(schedule.departureTime)} - ${formatTime(schedule.arrivalTime)}</span>
           <span class="bus-chip">${schedule.route.distanceKm} km</span>
@@ -541,15 +552,15 @@ function renderPaymentSummary() {
   }
 
   elements.paymentSummary.innerHTML = `
-    <div><span>Route</span><strong>${schedule.route.source} -> ${schedule.route.destination}</strong></div>
+    <div><span>Route</span><strong>${e(schedule.route.source)} -> ${e(schedule.route.destination)}</strong></div>
     <div><span>Date</span><strong>${formatDisplayDate(schedule.travelDate)}</strong></div>
-    <div><span>Bus</span><strong>${schedule.bus.busNumber} (${schedule.bus.busType})</strong></div>
+    <div><span>Bus</span><strong>${e(schedule.bus.busNumber)} (${e(schedule.bus.busType)})</strong></div>
     <div><span>Time</span><strong>${formatTime(schedule.departureTime)} - ${formatTime(schedule.arrivalTime)}</strong></div>
-    <div><span>Seat</span><strong>${state.selectedSeat}</strong></div>
-    <div><span>Passenger</span><strong>${pending.passengerName}</strong></div>
-    <div><span>Phone</span><strong>${pending.passengerPhone}</strong></div>
+    <div><span>Seat</span><strong>${e(state.selectedSeat)}</strong></div>
+    <div><span>Passenger</span><strong>${e(pending.passengerName)}</strong></div>
+    <div><span>Phone</span><strong>${e(pending.passengerPhone)}</strong></div>
     <div><span>Fare</span><strong>${formatAmount(schedule.baseFare)}</strong></div>
-    <div><span>Payment Mode</span><strong>${pending.paymentMode}</strong></div>
+    <div><span>Payment Mode</span><strong>${e(pending.paymentMode)}</strong></div>
   `;
 }
 
@@ -586,15 +597,15 @@ function refreshPaymentAction() {
 
 function renderConfirmation(booking) {
   elements.confirmationCard.innerHTML = `
-    <div class="confirmation-row"><span>Booking ID</span><strong>#${booking.bookingId}</strong></div>
-    <div class="confirmation-row"><span>Route</span><strong>${booking.source} -> ${booking.destination}</strong></div>
+    <div class="confirmation-row"><span>Booking ID</span><strong>#${e(booking.bookingId)}</strong></div>
+    <div class="confirmation-row"><span>Route</span><strong>${e(booking.source)} -> ${e(booking.destination)}</strong></div>
     <div class="confirmation-row"><span>Travel</span><strong>${formatDisplayDate(booking.travelDate)} | ${formatTime(booking.departureTime)}</strong></div>
-    <div class="confirmation-row"><span>Seats</span><strong>${formatSeatNumbers(booking)}</strong></div>
-    <div class="confirmation-row"><span>Passenger</span><strong>${booking.passengerName}</strong></div>
-    <div class="confirmation-row"><span>Booking Status</span><strong>${normalizeBookingStatus(booking.bookingStatus)}</strong></div>
-    <div class="confirmation-row"><span>Payment</span><strong>${booking.paymentMode} / ${formatPaymentStatus(booking)}</strong></div>
+    <div class="confirmation-row"><span>Seats</span><strong>${e(formatSeatNumbers(booking))}</strong></div>
+    <div class="confirmation-row"><span>Passenger</span><strong>${e(booking.passengerName)}</strong></div>
+    <div class="confirmation-row"><span>Booking Status</span><strong>${e(normalizeBookingStatus(booking.bookingStatus))}</strong></div>
+    <div class="confirmation-row"><span>Payment</span><strong>${e(booking.paymentMode)} / ${e(formatPaymentStatus(booking))}</strong></div>
     <div class="confirmation-row"><span>Amount</span><strong>${formatAmount(booking.amount)}</strong></div>
-    <div class="confirmation-row"><span>Reference</span><strong>${booking.paymentReference || booking.paymentSessionId || 'Not required'}</strong></div>
+    <div class="confirmation-row"><span>Reference</span><strong>${e(booking.paymentReference || booking.paymentSessionId || 'Not required')}</strong></div>
   `;
 }
 
@@ -658,21 +669,21 @@ function renderMyBookings(pageData) {
   elements.myBookings.innerHTML = items.map(booking => `
     <div class="item">
       <div class="row">
-        <strong>${booking.source} -> ${booking.destination}</strong>
-        <span class="info-pill">${normalizeBookingStatus(booking.bookingStatus)} | ${formatPaymentStatus(booking)}</span>
+        <strong>${e(booking.source)} -> ${e(booking.destination)}</strong>
+        <span class="info-pill">${e(normalizeBookingStatus(booking.bookingStatus))} | ${e(formatPaymentStatus(booking))}</span>
       </div>
       <div class="row muted">
-        <span>${booking.busNumber} | Seat(s) ${formatSeatNumbers(booking)} | ${formatDisplayDate(booking.travelDate)} ${formatTime(booking.departureTime)}</span>
+        <span>${e(booking.busNumber)} | Seat(s) ${e(formatSeatNumbers(booking))} | ${formatDisplayDate(booking.travelDate)} ${formatTime(booking.departureTime)}</span>
         <span>${formatAmount(booking.amount)}</span>
       </div>
       <div class="row muted">
         <span>Booked ${formatDateTime(booking.bookedAt)}</span>
-        <span>${booking.paymentMode}${booking.paymentReference ? ` | Ref ${booking.paymentReference}` : ''}</span>
+        <span>${e(booking.paymentMode)}${booking.paymentReference ? ` | Ref ${e(booking.paymentReference)}` : ''}</span>
       </div>
       <div class="row">
-        <span class="muted">Booking #${booking.bookingId}${booking.cancelledAt ? ` | Cancelled ${formatDateTime(booking.cancelledAt)}` : ''}</span>
+        <span class="muted">Booking #${e(booking.bookingId)}${booking.cancelledAt ? ` | Cancelled ${formatDateTime(booking.cancelledAt)}` : ''}</span>
         ${normalizeBookingStatus(booking.bookingStatus) === 'BOOKED'
-          ? `<button type="button" data-cancel="${booking.bookingId}">Cancel</button>`
+          ? `<button type="button" data-cancel="${e(booking.bookingId)}">Cancel</button>`
           : '<span class="muted">Cancelled</span>'}
       </div>
     </div>
@@ -757,20 +768,20 @@ function renderAdminBookings(pageData) {
   elements.adminBookings.innerHTML = items.map(booking => `
     <div class="item">
       <div class="row">
-        <strong>${booking.source} -> ${booking.destination}</strong>
-        <span class="info-pill">${normalizeBookingStatus(booking.bookingStatus)} | ${formatPaymentStatus(booking)}</span>
+        <strong>${e(booking.source)} -> ${e(booking.destination)}</strong>
+        <span class="info-pill">${e(normalizeBookingStatus(booking.bookingStatus))} | ${e(formatPaymentStatus(booking))}</span>
       </div>
       <div class="row muted">
-        <span>#${booking.bookingId} | ${booking.busNumber} | Seat(s) ${formatSeatNumbers(booking)}</span>
-        <span>${booking.bookedByEmail || 'Unknown customer'}</span>
+        <span>#${e(booking.bookingId)} | ${e(booking.busNumber)} | Seat(s) ${e(formatSeatNumbers(booking))}</span>
+        <span>${e(booking.bookedByEmail || 'Unknown customer')}</span>
       </div>
       <div class="row muted">
         <span>${formatDisplayDate(booking.travelDate)} ${formatTime(booking.departureTime)} | Booked ${formatDateTime(booking.bookedAt)}</span>
         <span>${formatAmount(booking.amount)}</span>
       </div>
       <div class="row muted">
-        <span>${booking.paymentMode} / ${formatPaymentStatus(booking)}${booking.paymentGateway ? ` / ${booking.paymentGateway}` : ''}</span>
-        <span>${booking.cancelledAt ? `Cancelled by ${booking.cancelledByEmail || booking.cancelledByName || 'system'}` : 'Active booking record'}</span>
+        <span>${e(booking.paymentMode)} / ${e(formatPaymentStatus(booking))}${booking.paymentGateway ? ` / ${e(booking.paymentGateway)}` : ''}</span>
+        <span>${booking.cancelledAt ? `Cancelled by ${e(booking.cancelledByEmail || booking.cancelledByName || 'system')}` : 'Active booking record'}</span>
       </div>
     </div>
   `).join('');
@@ -1430,8 +1441,8 @@ document.querySelectorAll('.main-tab-btn').forEach(btn => {
 
 // ── Marriage Booking ─────────────────────────────────────────────────────────
 
-const MARRIAGE_MIN_RATE = 100;
-const MARRIAGE_MAX_RATE = 180;
+const MARRIAGE_MIN_RATE = 180;
+const MARRIAGE_MAX_RATE = 250;
 const MARRIAGE_MAX_KM   = 175;
 const MARRIAGE_VALID_MONTHS = new Set([3, 4, 5, 6, 10, 11, 12]);
 
@@ -1531,18 +1542,18 @@ function renderAdminMarriageInquiries(inquiries) {
   listEl.innerHTML = inquiries.map(inq => `
     <div class="item">
       <div class="row">
-        <strong>${inq.pickupLocation} → ${inq.dropLocation}</strong>
-        <span class="info-pill marriage-pill">${inq.status}</span>
+        <strong>${e(inq.pickupLocation)} → ${e(inq.dropLocation)}</strong>
+        <span class="info-pill marriage-pill">${e(inq.status)}</span>
       </div>
       <div class="row muted">
-        <span>${inq.contactName} | ${inq.contactPhone}</span>
-        <span>${inq.distanceKm} km | Wedding ${formatDisplayDate(inq.weddingDate)}</span>
+        <span>${e(inq.contactName)} | ${e(inq.contactPhone)}</span>
+        <span>${e(inq.distanceKm)} km | Wedding ${formatDisplayDate(inq.weddingDate)}</span>
       </div>
       <div class="row muted">
         <span>Rs ${Number(inq.estimatedMinFare).toLocaleString('en-IN')} – Rs ${Number(inq.estimatedMaxFare).toLocaleString('en-IN')} (negotiable)</span>
         <span>Received ${formatDateTime(inq.createdAt)}</span>
       </div>
-      ${inq.message ? `<div class="row muted"><span class="marriage-msg">"${inq.message}"</span></div>` : ''}
+      ${inq.message ? `<div class="row muted"><span class="marriage-msg">"${e(inq.message)}"</span></div>` : ''}
     </div>
   `).join('');
 }
@@ -1698,18 +1709,18 @@ function renderAdminTourismInquiries(inquiries) {
   listEl.innerHTML = inquiries.map(inq => `
     <div class="item">
       <div class="row">
-        <strong>${inq.circuit}</strong>
-        <span class="info-pill tourism-pill">${inq.status}</span>
+        <strong>${e(inq.circuit)}</strong>
+        <span class="info-pill tourism-pill">${e(inq.status)}</span>
       </div>
       <div class="row muted">
-        <span>${inq.contactName} | ${inq.contactPhone}</span>
-        <span>${inq.distanceKm} km | ${inq.groupSize} pax | ${formatDisplayDate(inq.travelDate)}</span>
+        <span>${e(inq.contactName)} | ${e(inq.contactPhone)}</span>
+        <span>${e(inq.distanceKm)} km | ${e(inq.groupSize)} pax | ${formatDisplayDate(inq.travelDate)}</span>
       </div>
       <div class="row muted">
         <span>Rs ${Number(inq.estimatedFare).toLocaleString('en-IN')}/seat — Est. total Rs ${(Number(inq.estimatedFare) * inq.groupSize).toLocaleString('en-IN')}</span>
         <span>Received ${formatDateTime(inq.createdAt)}</span>
       </div>
-      ${inq.message ? `<div class="row muted"><span class="tourism-msg">"${inq.message}"</span></div>` : ''}
+      ${inq.message ? `<div class="row muted"><span class="tourism-msg">"${e(inq.message)}"</span></div>` : ''}
     </div>
   `).join('');
 }

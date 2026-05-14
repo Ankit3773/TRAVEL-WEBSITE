@@ -7,5 +7,4 @@ import lombok.Getter;
 @Builder
 public class ForgotPasswordResponse {
     private String message;
-    private String resetToken;
 }

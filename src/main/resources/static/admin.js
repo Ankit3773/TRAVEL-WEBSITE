@@ -93,6 +93,17 @@ const state = {
   }
 };
 
+function escapeHtml(str) {
+  if (str == null) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+const e = escapeHtml;
+
 function normalizeBaseUrl(value) {
   if (!value) return '';
   return value.endsWith('/') ? value.slice(0, -1) : value;
@@ -611,17 +622,17 @@ function renderRouteList() {
   elements.routeList.innerHTML = state.routes.map(route => `
     <article class="item manager-item">
       <div class="row">
-        <strong>${route.source} -> ${route.destination}</strong>
+        <strong>${e(route.source)} -> ${e(route.destination)}</strong>
         <span class="info-pill">${route.active ? 'ACTIVE' : 'INACTIVE'}</span>
       </div>
       <div class="row muted">
-        <span>#${route.id} | ${route.distanceKm} km</span>
+        <span>#${e(route.id)} | ${e(route.distanceKm)} km</span>
         <span>${route.tourismRoute ? 'Tourism route' : 'Regular route'}</span>
       </div>
-      <p class="muted">${route.description || 'Public route summary will appear after content is added.'}</p>
+      <p class="muted">${e(route.description || 'Public route summary will appear after content is added.')}</p>
       <div class="row manager-actions">
-        <button type="button" data-edit-route="${route.id}">Edit</button>
-        <button type="button" class="secondary" data-delete-route="${route.id}" ${route.active ? '' : 'disabled'}>Deactivate</button>
+        <button type="button" data-edit-route="${e(route.id)}">Edit</button>
+        <button type="button" class="secondary" data-delete-route="${e(route.id)}" ${route.active ? '' : 'disabled'}>Deactivate</button>
       </div>
     </article>
   `).join('');
@@ -669,16 +680,16 @@ function renderBusList() {
   elements.busList.innerHTML = state.buses.map(bus => `
     <article class="item manager-item">
       <div class="row">
-        <strong>${bus.busNumber}</strong>
+        <strong>${e(bus.busNumber)}</strong>
         <span class="info-pill">${bus.active ? 'ACTIVE' : 'INACTIVE'}</span>
       </div>
       <div class="row muted">
-        <span>#${bus.id} | ${bus.busType}</span>
-        <span>${bus.totalSeats} seats</span>
+        <span>#${e(bus.id)} | ${e(bus.busType)}</span>
+        <span>${e(bus.totalSeats)} seats</span>
       </div>
       <div class="row manager-actions">
-        <button type="button" data-edit-bus="${bus.id}">Edit</button>
-        <button type="button" class="secondary" data-delete-bus="${bus.id}" ${bus.active ? '' : 'disabled'}>Deactivate</button>
+        <button type="button" data-edit-bus="${e(bus.id)}">Edit</button>
+        <button type="button" class="secondary" data-delete-bus="${e(bus.id)}" ${bus.active ? '' : 'disabled'}>Deactivate</button>
       </div>
     </article>
   `).join('');
@@ -726,24 +737,24 @@ function renderScheduleList() {
   elements.scheduleList.innerHTML = state.schedules.map(schedule => `
     <article class="item manager-item">
       <div class="row">
-        <strong>${schedule.route.source} -> ${schedule.route.destination}</strong>
+        <strong>${e(schedule.route.source)} -> ${e(schedule.route.destination)}</strong>
         <span class="info-pill">${schedule.active ? 'ACTIVE' : 'INACTIVE'}</span>
       </div>
       <div class="row muted">
-        <span>#${schedule.id} | ${schedule.bus.busNumber} | ${schedule.bus.busType}</span>
+        <span>#${e(schedule.id)} | ${e(schedule.bus.busNumber)} | ${e(schedule.bus.busType)}</span>
         <span>${formatDisplayDate(schedule.travelDate)} | ${formatTime(schedule.departureTime)} - ${formatTime(schedule.arrivalTime)}</span>
       </div>
       <div class="row muted">
-        <span>${schedule.route.distanceKm} km | ${schedule.boardingPoint || 'Boarding point auto-managed'}</span>
+        <span>${e(schedule.route.distanceKm)} km | ${e(schedule.boardingPoint || 'Boarding point auto-managed')}</span>
         <span>Fare ${formatAmount(schedule.baseFare)}</span>
       </div>
       <div class="row muted">
-        <span>Drop: ${schedule.droppingPoint || 'Drop point auto-managed'}</span>
-        <span>${schedule.boardingNotes || 'Boarding notes auto-generated'}</span>
+        <span>Drop: ${e(schedule.droppingPoint || 'Drop point auto-managed')}</span>
+        <span>${e(schedule.boardingNotes || 'Boarding notes auto-generated')}</span>
       </div>
       <div class="row manager-actions">
-        <button type="button" data-edit-schedule="${schedule.id}">Edit schedule</button>
-        <button type="button" class="secondary" data-delete-schedule="${schedule.id}" ${schedule.active ? '' : 'disabled'}>Deactivate</button>
+        <button type="button" data-edit-schedule="${e(schedule.id)}">Edit schedule</button>
+        <button type="button" class="secondary" data-delete-schedule="${e(schedule.id)}" ${schedule.active ? '' : 'disabled'}>Deactivate</button>
       </div>
     </article>
   `).join('');
@@ -800,25 +811,25 @@ function renderBookings(pageData) {
   elements.bookingsList.innerHTML = items.map(booking => `
     <div class="item">
       <div class="row">
-        <strong>${booking.source} -> ${booking.destination}</strong>
-        <span class="info-pill">${normalizeBookingStatus(booking.bookingStatus)} | ${booking.paymentStatus || 'PENDING'}</span>
+        <strong>${e(booking.source)} -> ${e(booking.destination)}</strong>
+        <span class="info-pill">${e(normalizeBookingStatus(booking.bookingStatus))} | ${e(booking.paymentStatus || 'PENDING')}</span>
       </div>
       <div class="row muted">
-        <span>#${booking.bookingId} | ${booking.busNumber} | Seat(s) ${formatSeatNumbers(booking)}</span>
-        <span>${booking.bookedByEmail || 'Unknown customer'}</span>
+        <span>#${e(booking.bookingId)} | ${e(booking.busNumber)} | Seat(s) ${e(formatSeatNumbers(booking))}</span>
+        <span>${e(booking.bookedByEmail || 'Unknown customer')}</span>
       </div>
       <div class="row muted">
         <span>${formatDisplayDate(booking.travelDate)} ${formatTime(booking.departureTime)} | Booked ${formatDateTime(booking.bookedAt)}</span>
         <span>${formatAmount(booking.amount)}</span>
       </div>
       <div class="row muted">
-        <span>${booking.paymentMode} / ${booking.paymentStatus || 'PENDING'}${booking.paymentReference ? ` / Ref ${booking.paymentReference}` : ''}</span>
+        <span>${e(booking.paymentMode)} / ${e(booking.paymentStatus || 'PENDING')}${booking.paymentReference ? ` / Ref ${e(booking.paymentReference)}` : ''}</span>
         <span>${booking.cancelledAt ? `Cancelled ${formatDateTime(booking.cancelledAt)}` : 'Active booking record'}</span>
       </div>
       <div class="row manager-actions">
-        <span class="muted">Passenger ${booking.passengerName}</span>
+        <span class="muted">Passenger ${e(booking.passengerName)}</span>
         ${normalizeBookingStatus(booking.bookingStatus) === 'BOOKED'
-          ? `<button type="button" class="secondary" data-cancel-booking="${booking.bookingId}">Cancel booking</button>`
+          ? `<button type="button" class="secondary" data-cancel-booking="${e(booking.bookingId)}">Cancel booking</button>`
           : '<span class="muted">No admin action required</span>'}
       </div>
     </div>

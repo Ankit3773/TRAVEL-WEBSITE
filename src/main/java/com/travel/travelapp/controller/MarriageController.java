@@ -6,6 +6,7 @@ import com.travel.travelapp.entity.MarriageBookingInquiry;
 import com.travel.travelapp.exception.BadRequestException;
 import com.travel.travelapp.repository.MarriageBookingInquiryRepository;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import java.math.BigDecimal;
 import java.time.Month;
 import java.util.List;
@@ -26,8 +27,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class MarriageController {
 
     private static final int MAX_DISTANCE_KM = 175;
-    private static final BigDecimal MIN_RATE_PER_KM = new BigDecimal("100");
-    private static final BigDecimal MAX_RATE_PER_KM = new BigDecimal("180");
+    private static final BigDecimal MIN_RATE_PER_KM = new BigDecimal("180");
+    private static final BigDecimal MAX_RATE_PER_KM = new BigDecimal("250");
     private static final Set<Month> VALID_MONTHS = Set.of(
             Month.MARCH, Month.APRIL, Month.MAY, Month.JUNE,
             Month.OCTOBER, Month.NOVEMBER, Month.DECEMBER);
@@ -36,7 +37,7 @@ public class MarriageController {
 
     @PostMapping("/marriage/inquiries")
     @ResponseStatus(HttpStatus.CREATED)
-    public MarriageInquiryResponse submitInquiry(@RequestBody CreateMarriageInquiryRequest request) {
+    public MarriageInquiryResponse submitInquiry(@Valid @RequestBody CreateMarriageInquiryRequest request) {
         validate(request);
 
         MarriageBookingInquiry inquiry = new MarriageBookingInquiry();

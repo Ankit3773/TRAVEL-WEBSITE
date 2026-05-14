@@ -6,6 +6,7 @@ import com.travel.travelapp.entity.TourismBookingInquiry;
 import com.travel.travelapp.exception.BadRequestException;
 import com.travel.travelapp.repository.TourismBookingInquiryRepository;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -40,7 +41,7 @@ public class TourismController {
 
     @PostMapping("/tourism/inquiries")
     @ResponseStatus(HttpStatus.CREATED)
-    public TourismInquiryResponse submitInquiry(@RequestBody CreateTourismInquiryRequest request) {
+    public TourismInquiryResponse submitInquiry(@Valid @RequestBody CreateTourismInquiryRequest request) {
         validate(request);
 
         int distanceKm = CIRCUIT_DISTANCES.getOrDefault(request.getCircuit(), request.getDistanceKm() != null ? request.getDistanceKm() : 0);
