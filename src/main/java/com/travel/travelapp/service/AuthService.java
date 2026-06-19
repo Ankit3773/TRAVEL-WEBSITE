@@ -10,6 +10,7 @@ import com.travel.travelapp.dto.MessageResponse;
 import com.travel.travelapp.dto.RegisterRequest;
 import com.travel.travelapp.dto.ResetPasswordRequest;
 import com.travel.travelapp.entity.AppUser;
+import com.travel.travelapp.entity.AuthProvider;
 import com.travel.travelapp.entity.UserRole;
 import com.travel.travelapp.exception.BadRequestException;
 import com.travel.travelapp.exception.ResourceNotFoundException;
@@ -109,8 +110,17 @@ public class AuthService {
                     newUser.setPasswordHash(passwordEncoder.encode(UUID.randomUUID().toString()));
                     newUser.setRole(UserRole.CUSTOMER);
                     newUser.setActive(true);
+                    newUser.setProvider(AuthProvider.GOOGLE);
+                    newUser.setGoogleId(profile.subject());
                     return userRepository.save(newUser);
                 });
+
+        // Backfill provider/googleId for existing users who first used the GIS flow
+        if (user.getGoogleId() == null) {
+            user.setGoogleId(profile.subject());
+            user.setProvider(AuthProvider.GOOGLE);
+            userRepository.save(user);
+        }
 
         if (!Boolean.TRUE.equals(user.getActive())) {
             throw new BadCredentialsException("Account is inactive");

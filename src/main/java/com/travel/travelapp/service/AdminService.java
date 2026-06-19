@@ -3,6 +3,8 @@ package com.travel.travelapp.service;
 import com.travel.travelapp.dto.AdminMetricsResponse;
 import com.travel.travelapp.dto.BookingTrendPoint;
 import com.travel.travelapp.dto.BookingTrendResponse;
+import com.travel.travelapp.dto.BulkCreateScheduleRequest;
+import com.travel.travelapp.dto.BulkCreateScheduleResponse;
 import com.travel.travelapp.dto.CreateBusRequest;
 import com.travel.travelapp.dto.CreateRouteRequest;
 import com.travel.travelapp.dto.CreateScheduleRequest;
@@ -27,6 +29,7 @@ import com.travel.travelapp.repository.projection.BookingDailyTrendProjection;
 import com.travel.travelapp.util.FarePolicy;
 import com.travel.travelapp.util.RouteContentSupport;
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -198,7 +201,7 @@ public class AdminService {
 
     @Transactional
     public TripSchedule createSchedule(CreateScheduleRequest request) {
-        validateScheduleTiming(request.getDepartureTime(), request.getArrivalTime());
+        validateScheduleTiming(request.getDepartureTime(), request.getArrivalTime(), request.isArrivesNextDay());
         Route route = requireActiveRoute(request.getRouteId());
         Bus bus = requireActiveBus(request.getBusId());
 
@@ -206,6 +209,7 @@ public class AdminService {
                 bus.getId(), request.getTravelDate(), route.getId(), request.getDepartureTime())) {
             throw new BadRequestException("A schedule already exists for this bus, route, date and departure time");
         }
+        checkBusConflict(bus.getId(), request.getTravelDate(), request.getDepartureTime(), request.getArrivalTime(), request.isArrivesNextDay(), null);
 
         TripSchedule schedule = new TripSchedule();
         schedule.setRoute(route);
@@ -213,6 +217,7 @@ public class AdminService {
         schedule.setTravelDate(request.getTravelDate());
         schedule.setDepartureTime(request.getDepartureTime());
         schedule.setArrivalTime(request.getArrivalTime());
+        schedule.setArrivesNextDay(request.isArrivesNextDay());
         applyStopDetails(
                 schedule,
                 route,
@@ -231,7 +236,7 @@ public class AdminService {
 
     @Transactional
     public TripSchedule updateSchedule(Long scheduleId, UpdateScheduleRequest request) {
-        validateScheduleTiming(request.getDepartureTime(), request.getArrivalTime());
+        validateScheduleTiming(request.getDepartureTime(), request.getArrivalTime(), request.isArrivesNextDay());
 
         TripSchedule schedule = tripScheduleRepository.findById(scheduleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Schedule not found"));
@@ -247,12 +252,14 @@ public class AdminService {
                 bus.getId(), request.getTravelDate(), route.getId(), request.getDepartureTime())) {
             throw new BadRequestException("A schedule already exists for this bus, route, date and departure time");
         }
+        checkBusConflict(bus.getId(), request.getTravelDate(), request.getDepartureTime(), request.getArrivalTime(), request.isArrivesNextDay(), scheduleId);
 
         schedule.setRoute(route);
         schedule.setBus(bus);
         schedule.setTravelDate(request.getTravelDate());
         schedule.setDepartureTime(request.getDepartureTime());
         schedule.setArrivalTime(request.getArrivalTime());
+        schedule.setArrivesNextDay(request.isArrivesNextDay());
         applyStopDetails(
                 schedule,
                 route,
@@ -267,6 +274,96 @@ public class AdminService {
         schedule.setActive(true);
 
         return tripScheduleRepository.save(schedule);
+    }
+
+    @Transactional
+    public BulkCreateScheduleResponse bulkCreateSchedules(BulkCreateScheduleRequest request) {
+        validateScheduleTiming(request.getDepartureTime(), request.getArrivalTime(), request.isArrivesNextDay());
+        Route route = requireActiveRoute(request.getRouteId());
+        Bus bus = requireActiveBus(request.getBusId());
+
+        List<LocalDate> dates = resolveBulkDates(request);
+        if (dates.isEmpty()) {
+            throw new BadRequestException("No dates specified for bulk schedule creation");
+        }
+
+        List<TripSchedule> created = new ArrayList<>();
+        List<String> skippedReasons = new ArrayList<>();
+
+        for (LocalDate date : dates) {
+            if (tripScheduleRepository.existsByBusIdAndTravelDateAndRouteIdAndDepartureTime(
+                    bus.getId(), date, route.getId(), request.getDepartureTime())) {
+                skippedReasons.add(date + ": duplicate (same bus/route/departure already exists)");
+                continue;
+            }
+            try {
+                checkBusConflict(bus.getId(), date, request.getDepartureTime(), request.getArrivalTime(), request.isArrivesNextDay(), null);
+            } catch (BadRequestException e) {
+                skippedReasons.add(date + ": " + e.getMessage());
+                continue;
+            }
+
+            TripSchedule schedule = new TripSchedule();
+            schedule.setRoute(route);
+            schedule.setBus(bus);
+            schedule.setTravelDate(date);
+            schedule.setDepartureTime(request.getDepartureTime());
+            schedule.setArrivalTime(request.getArrivalTime());
+            schedule.setArrivesNextDay(request.isArrivesNextDay());
+            applyStopDetails(
+                    schedule,
+                    route,
+                    request.getDepartureTime(),
+                    request.getArrivalTime(),
+                    request.getBoardingPoint(),
+                    request.getBoardingNotes(),
+                    request.getDroppingPoint(),
+                    request.getDroppingNotes());
+            schedule.setBaseFare(resolveScheduleFare(route, bus, request.getBaseFare()));
+            schedule.setFareOverridden(request.getBaseFare() != null);
+            schedule.setActive(true);
+            created.add(tripScheduleRepository.save(schedule));
+        }
+
+        return BulkCreateScheduleResponse.builder()
+                .created(created.size())
+                .skipped(skippedReasons.size())
+                .schedules(created)
+                .skippedReasons(skippedReasons)
+                .build();
+    }
+
+    private List<LocalDate> resolveBulkDates(BulkCreateScheduleRequest request) {
+        if (request.getDates() != null && !request.getDates().isEmpty()) {
+            return request.getDates().stream()
+                    .filter(d -> d != null && !d.isBefore(LocalDate.now()))
+                    .distinct()
+                    .sorted()
+                    .toList();
+        }
+        if (request.getFromDate() == null || request.getToDate() == null) {
+            throw new BadRequestException("Provide either 'dates' or both 'fromDate' and 'toDate'");
+        }
+        if (request.getFromDate().isBefore(LocalDate.now())) {
+            throw new BadRequestException("fromDate must not be in the past");
+        }
+        if (request.getFromDate().isAfter(request.getToDate())) {
+            throw new BadRequestException("fromDate must not be after toDate");
+        }
+        if (request.getToDate().isAfter(request.getFromDate().plusDays(365))) {
+            throw new BadRequestException("Date range cannot exceed 365 days");
+        }
+
+        List<DayOfWeek> repeatOn = request.getRepeatOnDays();
+        List<LocalDate> dates = new ArrayList<>();
+        LocalDate cursor = request.getFromDate();
+        while (!cursor.isAfter(request.getToDate())) {
+            if (repeatOn == null || repeatOn.isEmpty() || repeatOn.contains(cursor.getDayOfWeek())) {
+                dates.add(cursor);
+            }
+            cursor = cursor.plusDays(1);
+        }
+        return dates;
     }
 
     @Transactional
@@ -382,9 +479,71 @@ public class AdminService {
                 .build();
     }
 
-    private void validateScheduleTiming(java.time.LocalTime departureTime, java.time.LocalTime arrivalTime) {
-        if (!arrivalTime.isAfter(departureTime)) {
-            throw new BadRequestException("Arrival time must be after departure time");
+    private void validateScheduleTiming(LocalTime departureTime, LocalTime arrivalTime, boolean arrivesNextDay) {
+        if (!arrivesNextDay && !arrivalTime.isAfter(departureTime)) {
+            throw new BadRequestException(
+                    "Arrival time must be after departure time. For overnight trips, set arrivesNextDay=true.");
+        }
+        if (arrivesNextDay && !arrivalTime.isBefore(departureTime)) {
+            throw new BadRequestException(
+                    "For overnight trips, arrival time must be earlier than departure time (next-day clock time).");
+        }
+    }
+
+    private void checkBusConflict(Long busId, LocalDate travelDate, LocalTime departure, LocalTime arrival,
+            boolean arrivesNextDay, Long excludeScheduleId) {
+        // Check schedules on the departure date
+        for (TripSchedule ex : tripScheduleRepository.findActiveByBusAndDate(busId, travelDate, excludeScheduleId)) {
+            boolean exOvernight = Boolean.TRUE.equals(ex.getArrivesNextDay());
+
+            if (!arrivesNextDay && !exOvernight) {
+                // Both same-day: standard interval overlap [depart, arrive)
+                if (departure.isBefore(ex.getArrivalTime()) && arrival.isAfter(ex.getDepartureTime())) {
+                    throw new BadRequestException(String.format(
+                            "Bus conflict on %s: already scheduled %s–%s",
+                            travelDate, ex.getDepartureTime(), ex.getArrivalTime()));
+                }
+            } else if (!arrivesNextDay && exOvernight) {
+                // New same-day trip overlaps existing overnight trip if new arrival is after overnight departure
+                if (arrival.isAfter(ex.getDepartureTime())) {
+                    throw new BadRequestException(String.format(
+                            "Bus conflict on %s: an overnight schedule already departs at %s",
+                            travelDate, ex.getDepartureTime()));
+                }
+            } else if (arrivesNextDay && !exOvernight) {
+                // New overnight trip: conflicts if existing same-day trip ends after our overnight departure
+                if (ex.getArrivalTime().isAfter(departure)) {
+                    throw new BadRequestException(String.format(
+                            "Bus conflict on %s: a same-day schedule runs %s–%s",
+                            travelDate, ex.getDepartureTime(), ex.getArrivalTime()));
+                }
+            } else {
+                // Two overnight trips departing on the same date — always a conflict
+                throw new BadRequestException(String.format(
+                        "Bus conflict on %s: another overnight schedule already exists", travelDate));
+            }
+        }
+
+        // For same-day trips: check if an overnight trip from the previous date is still arriving
+        if (!arrivesNextDay) {
+            for (TripSchedule prev : tripScheduleRepository.findActiveByBusAndDate(busId, travelDate.minusDays(1), excludeScheduleId)) {
+                if (Boolean.TRUE.equals(prev.getArrivesNextDay()) && prev.getArrivalTime().isAfter(departure)) {
+                    throw new BadRequestException(String.format(
+                            "Bus conflict: overnight trip from %s still arriving at %s, before departure at %s",
+                            travelDate.minusDays(1), prev.getArrivalTime(), departure));
+                }
+            }
+        }
+
+        // For overnight trips: check if next day has a trip departing before we arrive
+        if (arrivesNextDay) {
+            for (TripSchedule next : tripScheduleRepository.findActiveByBusAndDate(busId, travelDate.plusDays(1), excludeScheduleId)) {
+                if (!Boolean.TRUE.equals(next.getArrivesNextDay()) && next.getDepartureTime().isBefore(arrival)) {
+                    throw new BadRequestException(String.format(
+                            "Bus conflict: trip on %s departs at %s before overnight arrival at %s",
+                            travelDate.plusDays(1), next.getDepartureTime(), arrival));
+                }
+            }
         }
     }
 

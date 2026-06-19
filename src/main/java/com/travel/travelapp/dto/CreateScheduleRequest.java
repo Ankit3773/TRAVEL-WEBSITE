@@ -44,4 +44,6 @@ public class CreateScheduleRequest {
 
     @DecimalMin("0.0")
     private BigDecimal baseFare;
+
+    private boolean arrivesNextDay = false;
 }

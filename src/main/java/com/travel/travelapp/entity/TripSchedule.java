@@ -16,6 +16,7 @@ import java.time.LocalTime;
 import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.ColumnDefault;
 
 @Getter
 @Setter
@@ -61,6 +62,10 @@ public class TripSchedule {
 
     @Column(nullable = false)
     private Boolean fareOverridden = false;
+
+    @Column(nullable = false)
+    @ColumnDefault("false")
+    private Boolean arrivesNextDay = false;
 
     @Column(nullable = false)
     private Boolean active = true;

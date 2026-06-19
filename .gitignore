@@ -34,6 +34,14 @@ build/
 
 # Local environment variables
 .env
+.env.bak*
+.env.*.bak
+
+# Google OAuth secrets
+client_secret*.json
+
+# Local H2 database files
+.data/
 
 # SSH / TLS private keys — never commit these
 *.pem

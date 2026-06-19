@@ -40,6 +40,19 @@ public class AppUser {
     @Column(nullable = false)
     private Boolean active = true;
 
+    /** LOCAL or GOOGLE — null treated as LOCAL for legacy rows */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private AuthProvider provider = AuthProvider.LOCAL;
+
+    /** Google subject (sub) identifier */
+    @Column(length = 100)
+    private String googleId;
+
+    /** URL of the user's Google profile picture */
+    @Column(length = 500)
+    private String profilePicture;
+
     @Column(length = 120)
     @JsonIgnore
     private String passwordResetToken;
@@ -47,4 +60,9 @@ public class AppUser {
     @Column
     @JsonIgnore
     private LocalDateTime passwordResetTokenExpiresAt;
+
+    /** Returns true if this account was created via Google OAuth2. */
+    public boolean isGoogleUser() {
+        return AuthProvider.GOOGLE.equals(provider);
+    }
 }

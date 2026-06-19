@@ -48,6 +48,9 @@ public interface TripScheduleRepository extends JpaRepository<TripSchedule, Long
     boolean existsByBusIdAndTravelDateAndRouteIdAndDepartureTime(
             Long busId, LocalDate travelDate, Long routeId, LocalTime departureTime);
 
+    @Query("select ts from TripSchedule ts where ts.bus.id = :busId and ts.travelDate = :travelDate and ts.active = true and (:excludeId is null or ts.id <> :excludeId)")
+    List<TripSchedule> findActiveByBusAndDate(Long busId, LocalDate travelDate, Long excludeId);
+
     long countByActiveTrue();
 
     long countByTravelDateGreaterThanEqualAndActiveTrue(LocalDate date);

@@ -202,4 +202,43 @@ loginElements.logoutBtn.addEventListener('click', () => {
 });
 
 setActivePanel('login');
+
+// ── OAuth2 redirect handler ───────────────────────────────────────────────
+// After Google login, the backend redirects to /login.html?token=JWT
+// We read the token, store it, and clean the URL so it's never bookmarked.
+(function handleOAuth2Redirect() {
+  const params = new URLSearchParams(window.location.search);
+  const token = params.get('token');
+  const error = params.get('error');
+
+  if (token) {
+    try {
+      // Decode JWT payload (no signature check — server already validated it)
+      const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      const authData = {
+        token,
+        tokenType: 'Bearer',
+        name: payload.name || 'User',
+        email: payload.sub,
+        role: payload.role
+      };
+      setAuth(authData);
+      setStatus('Google login successful. Redirecting...');
+      // Clean the token from the URL immediately
+      window.history.replaceState({}, document.title, window.location.pathname);
+      window.location.assign(targetPath());
+    } catch {
+      setStatus('Google login failed. Please try again.', true);
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  } else if (error) {
+    const messages = {
+      oauth_failed: 'Google sign-in was cancelled or failed. Please try again.',
+      account_inactive: 'Your account is inactive. Please contact support.'
+    };
+    setStatus(messages[error] || 'Google sign-in failed. Please try again.', true);
+    window.history.replaceState({}, document.title, window.location.pathname);
+  }
+})();
+
 refreshPageState();

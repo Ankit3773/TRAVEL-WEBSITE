@@ -4,6 +4,8 @@ import com.travel.travelapp.dto.AdminMetricsResponse;
 import com.travel.travelapp.dto.BookingHistoryResponse;
 import com.travel.travelapp.dto.BookingPageResponse;
 import com.travel.travelapp.dto.BookingTrendResponse;
+import com.travel.travelapp.dto.BulkCreateScheduleRequest;
+import com.travel.travelapp.dto.BulkCreateScheduleResponse;
 import com.travel.travelapp.dto.CreateBusRequest;
 import com.travel.travelapp.dto.CreateRouteRequest;
 import com.travel.travelapp.dto.CreateScheduleRequest;
@@ -104,6 +106,12 @@ public class AdminController {
     @ResponseStatus(HttpStatus.CREATED)
     public TripSchedule createSchedule(@Valid @RequestBody CreateScheduleRequest request) {
         return adminService.createSchedule(request);
+    }
+
+    @PostMapping("/schedules/bulk")
+    @ResponseStatus(HttpStatus.CREATED)
+    public BulkCreateScheduleResponse bulkCreateSchedules(@Valid @RequestBody BulkCreateScheduleRequest request) {
+        return adminService.bulkCreateSchedules(request);
     }
 
     @PutMapping("/schedules/{scheduleId}")
