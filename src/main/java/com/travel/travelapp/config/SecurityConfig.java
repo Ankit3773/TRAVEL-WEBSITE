@@ -75,10 +75,17 @@ public class SecurityConfig {
                     .requestMatchers(
                             "/",
                             "/index.html",
+                            "/results.html",
                             "/login.html",
+                            "/admin.html",
+                            "/routes-guide.html",
+                            "/experience.html",
+                            "/help-center.html",
                             "/styles.css",
                             "/app.js",
                             "/login.js",
+                            "/admin.js",
+                            "/routes-guide.js",
                             "/config.js",
                             "/logo-narayan-travels.png",
                             "/error")
@@ -96,7 +103,10 @@ public class SecurityConfig {
                             "/api/schedules",
                             "/api/schedules/*/seats",
                             "/api/marriage/inquiries",
-                            "/api/tourism/inquiries")
+                            "/api/tourism/inquiries",
+                            "/api/reviews/highlights",
+                            "/api/reviews/summary",
+                            "/api/reviews/route/**")
                     .permitAll()
                     .requestMatchers("/api/admin/**").hasRole("ADMIN")
                     .requestMatchers("/api/bookings/**").hasAnyRole("ADMIN", "CUSTOMER")

@@ -4,7 +4,7 @@ set -euo pipefail
 EC2_HOST="${EC2_HOST:?Set EC2_HOST}"
 EC2_USER="${EC2_USER:-ec2-user}"
 EC2_KEY_PATH="${EC2_KEY_PATH:?Set EC2_KEY_PATH}"
-DOMAINS="${DOMAINS:-naryantravel.duckdns.org}"
+DOMAINS="${DOMAINS:-narayantravels.duckdns.org}"
 CERTBOT_EMAIL="${CERTBOT_EMAIL:?Set CERTBOT_EMAIL for Lets Encrypt expiry notices}"
 REMOTE="$EC2_USER@$EC2_HOST"
 

@@ -20,7 +20,7 @@ Start from the root `.env.example` and add production values:
 Example:
 
 ```bash
-APP_FRONTEND_ALLOWED_ORIGINS=https://naryantravel.duckdns.org
+APP_FRONTEND_ALLOWED_ORIGINS=https://narayantravels.duckdns.org
 ```
 
 ## 2. Backend on EC2
@@ -59,7 +59,7 @@ The EC2 service runs with the `prod` Spring profile via `run-prod.sh`.
 
 ### 2.1 Enable free HTTPS (Let's Encrypt)
 
-After the backend is deployed and DNS for `naryantravel.duckdns.org` points at the EC2 public IP, run **once**:
+After the backend is deployed and DNS for `narayantravels.duckdns.org` points at the EC2 public IP, run **once**:
 
 ```bash
 export EC2_HOST=<ec2-public-dns>
@@ -72,7 +72,7 @@ export CERTBOT_EMAIL=you@example.com
 
 This script:
 - installs `certbot` + the nginx plugin (if missing)
-- obtains a free Let's Encrypt certificate for `naryantravel.duckdns.org`
+- obtains a free Let's Encrypt certificate for `narayantravels.duckdns.org`
 - rewrites the nginx config to listen on 443 with SSL and 301-redirect HTTP → HTTPS
 - enables the systemd timer that auto-renews the certificate every ~60 days
 
@@ -93,7 +93,7 @@ Subsequent `publish-backend.sh` runs detect the SSL-enabled nginx config and lea
 Export the static frontend bundle:
 
 ```bash
-APP_PUBLIC_API_BASE_URL=https://naryantravel.duckdns.org \
+APP_PUBLIC_API_BASE_URL=https://narayantravels.duckdns.org \
 ./deploy/frontend/export-static-site.sh
 ```
 

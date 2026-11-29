@@ -23,7 +23,7 @@ public class EmailService {
     @Value("${app.mail.from:Narayan Travels <noreply@narayantravels.in>}")
     private String mailFrom;
 
-    @Value("${app.site.url:https://naryantravel.duckdns.org}")
+    @Value("${app.site.url:https://narayantravels.duckdns.org}")
     private String siteUrl;
 
     @Async

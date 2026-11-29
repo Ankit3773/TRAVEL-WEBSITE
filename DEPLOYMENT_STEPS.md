@@ -40,7 +40,7 @@ APP_FRONTEND_ALLOWED_ORIGINS=http://<EC2_PUBLIC_IP>
 If you wire up the free DuckDNS subdomain (recommended for HTTPS):
 
 ```bash
-APP_FRONTEND_ALLOWED_ORIGINS=https://naryantravel.duckdns.org
+APP_FRONTEND_ALLOWED_ORIGINS=https://narayantravels.duckdns.org
 ```
 
 ## Phase 2: Launch EC2
@@ -163,9 +163,9 @@ export EC2_KEY_PATH=~/.ssh/<your-key>.pem
 ## Phase 8: Optional Domain and HTTPS
 
 For a free domain + HTTPS:
-1. register a free subdomain at https://www.duckdns.org (e.g. `naryantravel.duckdns.org`)
+1. register a free subdomain at https://www.duckdns.org (e.g. `narayantravels.duckdns.org`)
 2. point it at the EC2 public IP via the DuckDNS dashboard
-3. set `APP_FRONTEND_ALLOWED_ORIGINS=https://naryantravel.duckdns.org`
+3. set `APP_FRONTEND_ALLOWED_ORIGINS=https://narayantravels.duckdns.org`
 4. run `deploy/aws/ec2/enable-https.sh` to obtain a free Let's Encrypt cert and switch nginx to HTTPS
 
 ## Phase 9: Optional Split Frontend Hosting
@@ -175,7 +175,7 @@ Only do this after the EC2 deployment works.
 Export the frontend:
 
 ```bash
-APP_PUBLIC_API_BASE_URL=https://naryantravel.duckdns.org \
+APP_PUBLIC_API_BASE_URL=https://narayantravels.duckdns.org \
 ./deploy/frontend/export-static-site.sh
 ```
 
