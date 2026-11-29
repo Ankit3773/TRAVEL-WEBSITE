@@ -49,5 +49,8 @@ client_secret*.json
 *.p12
 *.jks
 
+# Claude Code worktree pointers (transient, machine-local)
+.claude/worktrees/
+
 # macOS
 .DS_Store
