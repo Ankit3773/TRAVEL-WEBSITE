@@ -34,6 +34,8 @@ public class AuthService {
 
     private static final int RESET_TOKEN_EXPIRY_MINUTES = 30;
     private static final String INVALID_CREDENTIALS = "Invalid email or password";
+    /** Admins only sign in with a password on the admin console (code and Google sign-in refuse them). */
+    public static final String ADMIN_USE_CONSOLE = "Admin accounts sign in on the admin console";
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -151,6 +153,9 @@ public class AuthService {
         }
 
         AppUser user = existing.get();
+        if (user.getRole() == UserRole.ADMIN) {
+            throw new BadRequestException(ADMIN_USE_CONSOLE);
+        }
         if (!Boolean.TRUE.equals(user.getActive())) {
             throw new BadCredentialsException("Account is inactive");
         }
@@ -234,7 +239,7 @@ public class AuthService {
 
         AppUser user = existing.get();
         if (user.getRole() == UserRole.ADMIN) {
-            throw new BadRequestException("Admin accounts sign in on the admin console");
+            throw new BadRequestException(ADMIN_USE_CONSOLE);
         }
         if (!Boolean.TRUE.equals(user.getActive())) {
             throw new BadRequestException("This account is disabled. Please contact support.");

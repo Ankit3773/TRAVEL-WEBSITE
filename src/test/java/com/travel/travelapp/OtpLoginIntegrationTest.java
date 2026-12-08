@@ -185,6 +185,26 @@ class OtpLoginIntegrationTest {
     }
 
     @Test
+    void googleSignInRefusesAdminAccountsAndLeavesThemUntouched() throws Exception {
+        String email = unique("gisadmin") + "@example.com";
+        createAccount(email, "AdminPass123", UserRole.ADMIN, true);
+        String credential = "test-credential-" + UUID.randomUUID();
+        when(googleIdentityService.verifyCredential(credential))
+                .thenReturn(new GoogleIdentityService.GoogleProfile("google-" + UUID.randomUUID(), email, "Admin"));
+
+        mockMvc.perform(post("/api/auth/google")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("credential", credential))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Admin accounts sign in on the admin console"))
+                .andExpect(jsonPath("$.token").doesNotExist());
+
+        AppUser after = userRepository.findByEmailIgnoreCase(email).orElseThrow();
+        assertThat(after.getGoogleId()).isNull();
+        login(email, "AdminPass123", uniqueIp()).andExpect(status().isOk());
+    }
+
+    @Test
     void passwordSignUpIsGone() throws Exception {
         String email = unique("signup") + "@example.com";
         mockMvc.perform(post("/api/auth/register")

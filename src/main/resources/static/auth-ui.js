@@ -36,7 +36,8 @@
   };
   const OAUTH_ERRORS = {
     oauth_failed: 'Google sign-in was cancelled or failed. Please try again.',
-    account_inactive: 'Your account is inactive. Please contact support.'
+    account_inactive: 'Your account is inactive. Please contact support.',
+    admin_account: 'Admin accounts sign in on the admin console.'
   };
 
   const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
