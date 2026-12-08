@@ -28,6 +28,9 @@ public class FrontendConfigController {
     @Value("${app.admin.password:}")
     private String adminPassword;
 
+    @Value("${app.booking.window-days:7}")
+    private int bookingWindowDays;
+
     @GetMapping(value = "/config.js", produces = "application/javascript")
     public ResponseEntity<String> configJs() {
         String body = "window.NARAYAN_TRAVELS_CONFIG = Object.assign({}, window.NARAYAN_TRAVELS_CONFIG || {}, {"
@@ -35,7 +38,8 @@ public class FrontendConfigController {
                 + "googleClientId: " + toJsString(normalizeGoogleClientId(googleClientId)) + ", "
                 + "showLocalAdminHint: " + showLocalAdminHint + ", "
                 + "localAdminEmail: " + toJsString(showLocalAdminHint ? normalize(adminEmail) : "") + ", "
-                + "localAdminPassword: " + toJsString(showLocalAdminHint ? normalize(adminPassword) : "")
+                + "localAdminPassword: " + toJsString(showLocalAdminHint ? normalize(adminPassword) : "") + ", "
+                + "bookingWindowDays: " + Math.max(bookingWindowDays, 1)
                 + "});";
 
         return ResponseEntity.ok()

@@ -142,11 +142,13 @@ class BookingFlowIntegrationTest {
     }
 
     @Test
-    void bookingWithoutAuthShouldBeForbidden() throws Exception {
+    void bookingWithoutAuthShouldBeUnauthorized() throws Exception {
+        // SecurityConfig returns 401 (not 403) for unauthenticated API requests,
+        // so the client can tell "log in" apart from "logged in but not allowed".
         mockMvc.perform(post("/api/bookings")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(bookingRequest(1))))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -397,11 +399,49 @@ class BookingFlowIntegrationTest {
     }
 
     @Test
-    void customerCanReviewCompletedTripAndPublicReviewEndpointsExposeIt() throws Exception {
-        TripSchedule completedSchedule = tripScheduleRepository.findById(tripScheduleId).orElseThrow();
-        completedSchedule.setTravelDate(LocalDate.now().minusDays(1));
-        tripScheduleRepository.save(completedSchedule);
+    void tripBeyondSevenDayWindowShouldBeHiddenFromSearchAndUnbookable() throws Exception {
+        // Push the only Patna -> Gaya trip just past the 7-day booking window.
+        TripSchedule schedule = tripScheduleRepository.findById(tripScheduleId).orElseThrow();
+        schedule.setTravelDate(LocalDate.now().plusDays(7));
+        tripScheduleRepository.save(schedule);
 
+        String outOfWindowDate = LocalDate.now().plusDays(7).toString();
+
+        // Searching for that date returns nothing — it's outside the window.
+        mockMvc.perform(get("/api/schedules")
+                        .param("source", "Patna")
+                        .param("destination", "Gaya")
+                        .param("date", outOfWindowDate))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        // The last day inside the window is still bookable; the first day outside is not.
+        String lastBookableDate = LocalDate.now().plusDays(6).toString();
+        schedule.setTravelDate(LocalDate.now().plusDays(6));
+        tripScheduleRepository.save(schedule);
+        mockMvc.perform(get("/api/schedules")
+                        .param("source", "Patna")
+                        .param("destination", "Gaya")
+                        .param("date", lastBookableDate))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+
+        // A direct booking attempt for an out-of-window trip is rejected server-side.
+        schedule.setTravelDate(LocalDate.now().plusDays(7));
+        tripScheduleRepository.save(schedule);
+        String customerToken = registerCustomerAndGetToken("window-" + UUID.randomUUID() + "@example.com");
+        mockMvc.perform(post("/api/bookings")
+                        .header("Authorization", "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(bookingRequest(5))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Bookings are open only for the next 7 days"));
+    }
+
+    @Test
+    void customerCanReviewCompletedTripAndPublicReviewEndpointsExposeIt() throws Exception {
+        // Book while the trip is still inside the booking window, then roll its travel
+        // date into the past to simulate a completed trip that is eligible for review.
         String customerToken = registerCustomerAndGetToken("review-flow-" + UUID.randomUUID() + "@example.com");
         String bookingResponse = mockMvc.perform(post("/api/bookings")
                         .header("Authorization", "Bearer " + customerToken)
@@ -412,6 +452,10 @@ class BookingFlowIntegrationTest {
                 .getResponse()
                 .getContentAsString();
         long bookingId = objectMapper.readTree(bookingResponse).get("bookingId").asLong();
+
+        TripSchedule completedSchedule = tripScheduleRepository.findById(tripScheduleId).orElseThrow();
+        completedSchedule.setTravelDate(LocalDate.now().minusDays(1));
+        tripScheduleRepository.save(completedSchedule);
 
         Map<String, Object> reviewPayload = new HashMap<>();
         reviewPayload.put("bookingId", bookingId);
@@ -672,16 +716,18 @@ class BookingFlowIntegrationTest {
         Map<String, Object> forgotPayload = new HashMap<>();
         forgotPayload.put("email", email);
 
-        String forgotResponse = mockMvc.perform(post("/api/auth/forgot-password")
+        mockMvc.perform(post("/api/auth/forgot-password")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(forgotPayload)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").exists())
-                .andReturn()
-                .getResponse()
-                .getContentAsString();
+                .andExpect(jsonPath("$.message").exists());
 
-        String resetToken = objectMapper.readTree(forgotResponse).get("resetToken").asText();
+        // The API intentionally does NOT return the reset token in the response
+        // (that would leak it); a real user gets it by email. Read the persisted
+        // token straight from the user record to continue the flow.
+        String resetToken = userRepository.findByEmailIgnoreCase(email)
+                .orElseThrow()
+                .getPasswordResetToken();
         assertThat(resetToken).isNotBlank();
 
         Map<String, Object> resetPayload = new HashMap<>();

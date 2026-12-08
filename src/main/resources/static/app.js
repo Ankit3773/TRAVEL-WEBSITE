@@ -2,6 +2,9 @@ const STEP_ORDER = ['search', 'buses', 'seats', 'payment', 'confirmation'];
 const POLL_INTERVAL_MS = 10000;
 const APP_CONFIG = window.NARAYAN_TRAVELS_CONFIG || {};
 const API_BASE_URL = normalizeBaseUrl(APP_CONFIG.apiBaseUrl || '');
+// Bookings open for a rolling window starting today (today + the next N-1 days).
+// Mirrors the backend `app.booking.window-days`; defaults to 7.
+const BOOKING_WINDOW_DAYS = Math.max(parseInt(APP_CONFIG.bookingWindowDays, 10) || 7, 1);
 
 const elements = {
   routes: document.getElementById('route-list'),
@@ -179,13 +182,19 @@ function journeyHint(isoDate) {
 function refreshJourneyDateUI() {
   const today = toIsoDate(new Date());
   const tomorrow = toIsoDate(new Date(Date.now() + 24 * 60 * 60 * 1000));
+  // Last bookable date: today + (window - 1) days, so the picker only opens the window.
+  const maxDate = toIsoDate(new Date(Date.now() + (BOOKING_WINDOW_DAYS - 1) * 24 * 60 * 60 * 1000));
 
-  // Disallow past dates at the picker level.
+  // Keep the picker inside the booking window: no past dates, nothing past the horizon.
   elements.travelDate.min = today;
+  elements.travelDate.max = maxDate;
 
-  // If the input somehow holds a past date (stale value, manual entry), snap to today.
+  // If the input somehow holds a past date (stale value, manual entry), snap to today;
+  // if it's beyond the window, snap back to the last bookable date.
   if (elements.travelDate.value && elements.travelDate.value < today) {
     elements.travelDate.value = today;
+  } else if (elements.travelDate.value && elements.travelDate.value > maxDate) {
+    elements.travelDate.value = maxDate;
   }
 
   const selectedDate = elements.travelDate.value;
@@ -491,10 +500,28 @@ function stopSeatPolling() {
 
 async function loadRoutes() {
   try {
-    renderRoutes(await api('/api/routes'));
+    const routes = await api('/api/routes');
+    renderRoutes(routes);
+    populateRouteOptions(routes);
   } catch {
     elements.routes.innerHTML = '<div class="item muted">Failed to load routes.</div>';
   }
+}
+
+// Fill the From/To autocomplete lists with the real cities we actually run,
+// so people pick a valid route instead of guessing and getting an empty search.
+function populateRouteOptions(routes) {
+  if (!Array.isArray(routes)) return;
+  const fill = (listId, values) => {
+    const list = document.getElementById(listId);
+    if (!list) return;
+    list.innerHTML = Array.from(new Set(values.filter(Boolean)))
+      .sort()
+      .map(city => `<option value="${e(city)}"></option>`)
+      .join('');
+  };
+  fill('source-options', routes.map(r => r.source));
+  fill('destination-options', routes.map(r => r.destination));
 }
 
 async function loadTourismRoutes() {
@@ -1360,7 +1387,11 @@ elements.searchForm.addEventListener('submit', async event => {
 
   elements.searchStatus.textContent = statusText;
   elements.searchStatus.className = statusClass;
-  elements.busListCopy.textContent = `${scheduleRouteLabel(schedules[0])} | ${schedules.length} option(s) available.`;
+  const headerLabel = (source && destination) ? `${source} → ${destination}`
+    : source ? `From ${source}`
+    : destination ? `To ${destination}`
+    : 'All routes';
+  elements.busListCopy.textContent = `${headerLabel} | ${schedules.length} option(s) available.`;
   setFlowStep('buses', 'Bus List Page ready. Choose one schedule to continue.');
 });
 

@@ -35,6 +35,22 @@ public interface TripScheduleRepository extends JpaRepository<TripSchedule, Long
             String source,
             String destination);
 
+    // Flexible search: every filter is optional and applied independently, so
+    // From-only, To-only, date-only, or any combination narrows correctly.
+    // Pass exactDate to match one day, or minDate to list everything from a day onward.
+    // maxDate caps the window (e.g. the 7-day booking horizon); pass null for no cap.
+    @Query("""
+            select ts from TripSchedule ts
+            where ts.active = true
+              and (:exactDate is null or ts.travelDate = :exactDate)
+              and (:minDate is null or ts.travelDate >= :minDate)
+              and (:maxDate is null or ts.travelDate <= :maxDate)
+              and (:source is null or lower(ts.route.source) = lower(:source))
+              and (:destination is null or lower(ts.route.destination) = lower(:destination))
+            order by ts.travelDate asc, ts.departureTime asc
+            """)
+    List<TripSchedule> search(LocalDate exactDate, LocalDate minDate, LocalDate maxDate, String source, String destination);
+
     List<TripSchedule> findByBusIdAndActiveTrue(Long busId);
 
     List<TripSchedule> findByRouteIdAndActiveTrue(Long routeId);

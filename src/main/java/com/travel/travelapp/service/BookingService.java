@@ -65,6 +65,10 @@ public class BookingService {
     @Value("${app.booking.lock-minutes:5}")
     private long seatLockMinutes;
 
+    // Bookings stay open for this many calendar days (including today). Default: 7.
+    @Value("${app.booking.window-days:7}")
+    private int bookingWindowDays;
+
     @Value("${app.payment.gateway:MOCK}")
     private PaymentGateway configuredPaymentGateway;
 
@@ -121,6 +125,7 @@ public class BookingService {
 
         TripSchedule schedule = tripScheduleRepository.findByIdForUpdate(request.getTripScheduleId())
                 .orElseThrow(() -> new ResourceNotFoundException("Schedule not found"));
+        ensureWithinBookingWindow(schedule, now);
         AppUser user = requireUser(userEmail);
 
         List<Integer> requestedSeatNumbers = validateSeatNumbers(
@@ -191,6 +196,7 @@ public class BookingService {
 
         TripSchedule schedule = tripScheduleRepository.findByIdForUpdate(request.getTripScheduleId())
                 .orElseThrow(() -> new ResourceNotFoundException("Schedule not found"));
+        ensureWithinBookingWindow(schedule, now);
         AppUser user = requireUser(userEmail);
 
         List<Integer> requestedSeatNumbers = validateSeatNumbers(
@@ -404,6 +410,19 @@ public class BookingService {
             throw new AccessDeniedException("You are not allowed to access this booking");
         }
         return booking;
+    }
+
+    // Enforce the booking horizon server-side so the API can't be used to book a
+    // trip outside the window even though search hides those trips from the UI.
+    private void ensureWithinBookingWindow(TripSchedule schedule, LocalDateTime now) {
+        LocalDate today = now.toLocalDate();
+        LocalDate travelDate = schedule.getTravelDate();
+        int windowDays = Math.max(bookingWindowDays, 1);
+        LocalDate maxDate = today.plusDays(windowDays - 1L);
+        if (travelDate.isBefore(today) || travelDate.isAfter(maxDate)) {
+            throw new BadRequestException(
+                    "Bookings are open only for the next " + windowDays + " days");
+        }
     }
 
     private void ensureLockIsActiveForPayment(Booking booking, LocalDateTime now) {

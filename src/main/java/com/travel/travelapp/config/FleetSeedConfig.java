@@ -20,6 +20,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.Scheduled;
 
 @Configuration
 @RequiredArgsConstructor
@@ -35,40 +36,63 @@ public class FleetSeedConfig {
     private int tourismAcSeq = 1;
     private final Set<String> plannedBusNumbers = new HashSet<>();
 
+    @Value("${app.seed.fleet.enabled:true}")
+    private boolean seedEnabled;
+
+    @Value("${app.seed.fleet.prune-legacy:true}")
+    private boolean pruneLegacy;
+
+    // How many days of schedules to keep available, starting from TODAY (inclusive).
+    @Value("${app.seed.fleet.horizon-days:14}")
+    private int horizonDays;
+
     @Bean
-    public CommandLineRunner seedFleetData(
-            @Value("${app.seed.fleet.enabled:true}") boolean seedEnabled,
-            @Value("${app.seed.fleet.prune-legacy:true}") boolean pruneLegacy) {
-        return args -> {
-            if (!seedEnabled) {
-                return;
+    public CommandLineRunner seedFleetData() {
+        return args -> runSeed();
+    }
+
+    // Roll the schedule window forward every day so "today" and the next two weeks
+    // always have buses, even if the server runs for a long time without a restart.
+    @Scheduled(cron = "0 5 0 * * *", zone = "Asia/Kolkata")
+    public void rollScheduleWindow() {
+        runSeed();
+    }
+
+    // Idempotent: bus numbers are regenerated deterministically (counters reset below)
+    // and getOrCreate* / createScheduleIfMissing reuse existing rows, so this can run
+    // repeatedly (startup + daily) without creating duplicates.
+    synchronized void runSeed() {
+        if (!seedEnabled) {
+            return;
+        }
+
+        acBusSeq = 1;
+        nonAcBusSeq = 1;
+        tourismAcSeq = 1;
+        plannedBusNumbers.clear();
+        try {
+            // Daily commute fleet (15 buses total)
+            seedRoutePair("Gaya", 110, 3, 1, LocalTime.of(8, 0), 180, false);
+            seedRoutePair("Jehanabad", 50, 2, 1, LocalTime.of(7, 30), 105, false);
+            seedRoutePair("Chapra", 75, 2, 1, LocalTime.of(9, 30), 150, false);
+            seedRoutePair("Arrah", 65, 2, 1, LocalTime.of(8, 30), 105, false);
+            seedRoutePair("Bihta", 35, 1, 1, LocalTime.of(9, 0), 60, false);
+
+            // Tourism fleet (5 AC buses total, AC only) - Bihar key tourism circuits
+            seedRoutePair("Bodh Gaya", 125, 1, 0, LocalTime.of(6, 30), 210, true);
+            seedRoutePair("Rajgir", 100, 1, 0, LocalTime.of(6, 0), 150, true);
+            seedRoutePair("Nalanda", 95, 1, 0, LocalTime.of(7, 0), 165, true);
+            seedRoutePair("Vaishali", 60, 1, 0, LocalTime.of(8, 0), 120, true);
+            seedRoutePair("Pawapuri", 95, 1, 0, LocalTime.of(7, 30), 165, true);
+
+            if (pruneLegacy) {
+                deactivateLegacyFleet();
             }
 
-            plannedBusNumbers.clear();
-            try {
-                // Daily commute fleet (15 buses total)
-                seedRoutePair("Gaya", 110, 3, 1, LocalTime.of(8, 0), 180, false);
-                seedRoutePair("Jehanabad", 50, 2, 1, LocalTime.of(7, 30), 105, false);
-                seedRoutePair("Chapra", 75, 2, 1, LocalTime.of(9, 30), 150, false);
-                seedRoutePair("Arrah", 65, 2, 1, LocalTime.of(8, 30), 105, false);
-                seedRoutePair("Bihta", 35, 1, 1, LocalTime.of(9, 0), 60, false);
-
-                // Tourism fleet (5 AC buses total, AC only) - Bihar key tourism circuits
-                seedRoutePair("Bodh Gaya", 125, 1, 0, LocalTime.of(6, 30), 210, true);
-                seedRoutePair("Rajgir", 100, 1, 0, LocalTime.of(6, 0), 150, true);
-                seedRoutePair("Nalanda", 95, 1, 0, LocalTime.of(7, 0), 165, true);
-                seedRoutePair("Vaishali", 60, 1, 0, LocalTime.of(8, 0), 120, true);
-                seedRoutePair("Pawapuri", 95, 1, 0, LocalTime.of(7, 30), 165, true);
-
-                if (pruneLegacy) {
-                    deactivateLegacyFleet();
-                }
-
-                syncActiveScheduleFares();
-            } catch (Exception ex) {
-                log.warn("Fleet seed sync skipped due to startup database error: {}", ex.getMessage(), ex);
-            }
-        };
+            syncActiveScheduleFares();
+        } catch (Exception ex) {
+            log.warn("Fleet seed sync skipped due to database error: {}", ex.getMessage(), ex);
+        }
     }
 
     private void seedRoutePair(
@@ -140,7 +164,7 @@ public class FleetSeedConfig {
             int busIndex,
             int travelMinutes,
             BigDecimal fare) {
-        for (int day = 1; day <= 3; day++) {
+        for (int day = 0; day < horizonDays; day++) {
             LocalDate travelDate = LocalDate.now().plusDays(day);
             LocalTime outboundDeparture = firstOutboundDeparture.plusMinutes((long) departureSpacingMinutes * busIndex);
             LocalTime outboundArrival = outboundDeparture.plusMinutes(travelMinutes);

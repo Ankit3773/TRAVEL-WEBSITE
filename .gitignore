@@ -52,5 +52,10 @@ client_secret*.json
 # Claude Code worktree pointers (transient, machine-local)
 .claude/worktrees/
 
+# Claude Code / agent tooling (machine-local, not part of the app)
+.claude/skills/
+.agents/
+skills-lock.json
+
 # macOS
 .DS_Store

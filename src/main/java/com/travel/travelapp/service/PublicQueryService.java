@@ -12,6 +12,7 @@ import java.time.LocalTime;
 import java.util.List;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -21,6 +22,10 @@ public class PublicQueryService {
     private final RouteRepository routeRepository;
     private final BusRepository busRepository;
     private final TripScheduleRepository tripScheduleRepository;
+
+    // How many calendar days (including today) bookings stay open for. Default: 7.
+    @Value("${app.booking.window-days:7}")
+    private int bookingWindowDays;
 
     public List<Route> getActiveRoutes() {
         return routeRepository.findByActiveTrue();
@@ -37,30 +42,27 @@ public class PublicQueryService {
     public List<TripSchedule> searchSchedules(ScheduleSearchRequest request) {
         LocalDate today = LocalDate.now();
         LocalTime nowTime = LocalTime.now();
+        // Bookings are open for a rolling window starting today: today plus the next
+        // (window - 1) days. With the default of 7 that's today + 6, i.e. 7 days total.
+        LocalDate maxDate = today.plusDays(Math.max(bookingWindowDays, 1) - 1L);
         LocalDate requestedDate = request.getDate();
-        boolean hasSource = request.getSource() != null && !request.getSource().isBlank();
-        boolean hasDestination = request.getDestination() != null && !request.getDestination().isBlank();
+        String source = (request.getSource() != null && !request.getSource().isBlank())
+                ? request.getSource().trim() : null;
+        String destination = (request.getDestination() != null && !request.getDestination().isBlank())
+                ? request.getDestination().trim() : null;
 
-        // Reject any past date outright — booking sites don't sell tickets for the past.
-        if (requestedDate != null && requestedDate.isBefore(today)) {
+        // Reject any date in the past, or beyond the booking window — the app only
+        // sells tickets for today through the next few days.
+        if (requestedDate != null && (requestedDate.isBefore(today) || requestedDate.isAfter(maxDate))) {
             return List.of();
         }
 
-        List<TripSchedule> results;
-        if (requestedDate != null && hasSource && hasDestination) {
-            results = tripScheduleRepository
-                    .findByTravelDateAndRouteSourceIgnoreCaseAndRouteDestinationIgnoreCaseAndActiveTrue(
-                            requestedDate, request.getSource().trim(), request.getDestination().trim());
-        } else if (requestedDate != null) {
-            results = tripScheduleRepository.findByTravelDateAndActiveTrue(requestedDate);
-        } else if (hasSource && hasDestination) {
-            results = tripScheduleRepository
-                    .findByActiveTrueAndTravelDateGreaterThanEqualAndRouteSourceIgnoreCaseAndRouteDestinationIgnoreCaseOrderByTravelDateAscDepartureTimeAsc(
-                            today, request.getSource().trim(), request.getDestination().trim());
-        } else {
-            results = tripScheduleRepository
-                    .findByActiveTrueAndTravelDateGreaterThanEqualOrderByTravelDateAscDepartureTimeAsc(today);
-        }
+        // With a specific date, match it exactly; otherwise list everything upcoming
+        // within the window. Source and destination each filter independently, so a
+        // From-only or To-only search still narrows instead of returning every route.
+        LocalDate exactDate = requestedDate;
+        LocalDate minDate = requestedDate == null ? today : null;
+        List<TripSchedule> results = tripScheduleRepository.search(exactDate, minDate, maxDate, source, destination);
 
         // Hide trips that have already departed today (it's 4 PM, no point selling the 7 AM bus).
         return results.stream()

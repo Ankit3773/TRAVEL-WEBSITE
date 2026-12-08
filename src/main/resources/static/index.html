@@ -84,13 +84,17 @@
                   <div class="search-segment input-segment">
                     <div class="segment-icon" aria-hidden="true">🚌</div>
                     <label for="source">From</label>
-                    <input id="source" type="text" placeholder="Patna" />
+                    <input id="source" type="text" placeholder="e.g. Patna" value="Patna"
+                           list="source-options" autocomplete="off" />
+                    <datalist id="source-options"></datalist>
                   </div>
 
                   <div class="search-segment input-segment">
                     <div class="segment-icon" aria-hidden="true">📍</div>
                     <label for="destination">To</label>
-                    <input id="destination" type="text" placeholder="Gaya" />
+                    <input id="destination" type="text" placeholder="e.g. Gaya" value="Gaya"
+                           list="destination-options" autocomplete="off" />
+                    <datalist id="destination-options"></datalist>
                   </div>
 
                   <div class="search-segment date-segment">
