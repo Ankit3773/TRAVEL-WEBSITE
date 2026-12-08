@@ -90,12 +90,32 @@
     return letters.toUpperCase();
   }
 
-  /** Only same-site paths: "/x" but never "//evil.example" or the login page itself. */
+  // Whitespace or control characters: browsers strip tabs/newlines from URLs, so "/\t/evil.com" becomes "//evil.com".
+  const UNSAFE_URL_CHARS = /[\s\u0000-\u001F\u007F-\u009F]/;
+
+  /**
+   * A same-origin path to send the user back to, or null. The value is resolved the way the browser
+   * would resolve it, and only path + query + hash of a same-origin URL is returned. The login page
+   * itself is refused so login never loops.
+   */
   function safeReturnPath(value) {
-    if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) {
+    if (typeof value !== 'string' || value === '' || UNSAFE_URL_CHARS.test(value)) {
       return null;
     }
-    return /^\/login(\.html)?(?:[?#]|$)/.test(value) ? null : value;
+    let url;
+    try {
+      url = new URL(value, window.location.origin);
+    } catch (err) {
+      return null;
+    }
+    // "//" would be read as another host when used as a link (e.g. "/x/..//evil.com" normalises to it).
+    if (url.origin !== window.location.origin || url.pathname.startsWith('//')) {
+      return null;
+    }
+    if (/^\/login(\.html)?$/.test(url.pathname)) {
+      return null;
+    }
+    return url.pathname + url.search + url.hash;
   }
 
   function formatCountdown(seconds) {
