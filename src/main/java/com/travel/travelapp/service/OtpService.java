@@ -22,6 +22,8 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,6 +44,8 @@ public class OtpService {
     static final String INVALID_EMAIL_MESSAGE = "Please enter a valid email address";
     static final String INVALID_MOBILE_MESSAGE = "Please enter a valid mobile number";
     static final String SMS_DISABLED_MESSAGE = "Mobile login is coming soon";
+
+    static final int MIN_PROD_PEPPER_BYTES = 32;
 
     private static final String HMAC_ALGORITHM = "HmacSHA256";
     private static final int MAX_EMAIL_LENGTH = 120;
@@ -65,14 +69,15 @@ public class OtpService {
                       AuthRateLimiter rateLimiter,
                       Clock clock,
                       @Value("${app.otp.sms.enabled:false}") boolean smsEnabled,
-                      @Value("${app.otp.pepper:}") String configuredPepper) {
+                      @Value("${app.otp.pepper:}") String configuredPepper,
+                      Environment environment) {
         this.repository = repository;
         this.sender = sender;
         this.turnstileVerifier = turnstileVerifier;
         this.rateLimiter = rateLimiter;
         this.clock = clock;
         this.smsEnabled = smsEnabled;
-        this.pepper = resolvePepper(configuredPepper);
+        this.pepper = resolvePepper(configuredPepper, environment.acceptsProfiles(Profiles.of("prod")));
     }
 
     public boolean isSmsEnabled() {
@@ -128,9 +133,9 @@ public class OtpService {
     }
 
     /**
-     * Checks a code and marks the challenge used. Joins the caller's transaction so the
-     * challenge is consumed together with the login. A wrong code still commits its
-     * attempt count, hence noRollbackFor.
+     * Checks a code and marks the challenge used. Call it outside any transaction so it commits
+     * on its own: a matched code then stays spent even if the login is refused afterwards.
+     * A wrong code still commits its attempt count, hence noRollbackFor.
      */
     @Transactional(noRollbackFor = OtpVerificationException.class)
     public VerifiedDestination verifyCode(UUID challengeId, String code) {
@@ -214,9 +219,20 @@ public class OtpService {
         }
     }
 
-    private static byte[] resolvePepper(String configuredPepper) {
-        if (StringUtils.hasText(configuredPepper)) {
-            return configuredPepper.trim().getBytes(StandardCharsets.UTF_8);
+    /**
+     * Production must have a real, stable pepper: startup fails without one. Elsewhere a missing
+     * pepper falls back to a random per-process one, so local runs and tests need no setup.
+     */
+    private static byte[] resolvePepper(String configuredPepper, boolean prod) {
+        byte[] configured = StringUtils.hasText(configuredPepper)
+                ? configuredPepper.trim().getBytes(StandardCharsets.UTF_8)
+                : new byte[0];
+        if (prod && configured.length < MIN_PROD_PEPPER_BYTES) {
+            throw new IllegalStateException("APP_OTP_PEPPER must be set to at least " + MIN_PROD_PEPPER_BYTES
+                    + " bytes when the prod profile is active (e.g. openssl rand -base64 48)");
+        }
+        if (configured.length > 0) {
+            return configured;
         }
         log.warn("APP_OTP_PEPPER is not set: using a random per-process pepper. Login codes will not survive a restart.");
         byte[] generated = new byte[32];

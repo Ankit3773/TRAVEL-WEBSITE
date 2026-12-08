@@ -4,12 +4,11 @@ import com.travel.travelapp.entity.AppUser;
 import com.travel.travelapp.entity.AuthProvider;
 import com.travel.travelapp.entity.UserRole;
 import com.travel.travelapp.repository.UserRepository;
+import com.travel.travelapp.service.EmailOwnershipService;
 import com.travel.travelapp.service.EmailService;
 import java.util.Map;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
@@ -27,7 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class CustomOAuth2UserService extends DefaultOAuth2UserService {
 
     private final UserRepository userRepository;
-    private final PasswordEncoder passwordEncoder;
+    private final EmailOwnershipService emailOwnership;
     private final EmailService emailService;
 
     @Override
@@ -59,8 +58,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
                 user.setProfilePicture(picture);
                 changed = true;
             }
-            if (!Boolean.TRUE.equals(user.getEmailVerified())) {
-                user.setEmailVerified(true);
+            if (emailOwnership.confirmOwnership(user)) {
                 changed = true;
             }
             if (changed) userRepository.save(user);
@@ -71,7 +69,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
             userRepository.findByEmailIgnoreCase(email).map(existing -> {
                 existing.setGoogleId(googleId);
                 existing.setProvider(AuthProvider.GOOGLE);
-                existing.setEmailVerified(true);
+                emailOwnership.confirmOwnership(existing);
                 if (picture != null) existing.setProfilePicture(picture);
                 return userRepository.save(existing);
 
@@ -80,7 +78,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
                 AppUser fresh = new AppUser();
                 fresh.setName(name);
                 fresh.setEmail(email);
-                fresh.setPasswordHash(passwordEncoder.encode(UUID.randomUUID().toString()));
+                fresh.setPasswordHash(emailOwnership.randomPasswordHash());
                 fresh.setRole(UserRole.CUSTOMER);
                 fresh.setActive(true);
                 fresh.setProvider(AuthProvider.GOOGLE);

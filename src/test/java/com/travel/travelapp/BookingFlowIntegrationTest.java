@@ -2,6 +2,7 @@ package com.travel.travelapp;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.travel.travelapp.entity.AppUser;
 import com.travel.travelapp.entity.BookingStatus;
 import com.travel.travelapp.entity.Bus;
 import com.travel.travelapp.entity.BusType;
@@ -20,6 +21,7 @@ import com.travel.travelapp.repository.RouteReviewRepository;
 import com.travel.travelapp.repository.SeatRepository;
 import com.travel.travelapp.repository.TripScheduleRepository;
 import com.travel.travelapp.repository.UserRepository;
+import com.travel.travelapp.security.JwtService;
 import com.travel.travelapp.util.FarePolicy;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -41,6 +43,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
@@ -90,6 +93,12 @@ class BookingFlowIntegrationTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private JwtService jwtService;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     private Long tripScheduleId;
 
@@ -182,7 +191,7 @@ class BookingFlowIntegrationTest {
 
     @Test
     void duplicateSeatBookingShouldReturnConflict() throws Exception {
-        String customerToken = registerCustomerAndGetToken("ankit@example.com");
+        String customerToken = createCustomerAndGetToken("ankit@example.com");
 
         mockMvc.perform(post("/api/bookings")
                         .header("Authorization", "Bearer " + customerToken)
@@ -203,7 +212,7 @@ class BookingFlowIntegrationTest {
 
     @Test
     void multiSeatBookingShouldBookAllSelectedSeats() throws Exception {
-        String customerToken = registerCustomerAndGetToken("multiseat-" + UUID.randomUUID() + "@example.com");
+        String customerToken = createCustomerAndGetToken("multiseat-" + UUID.randomUUID() + "@example.com");
 
         Map<String, Object> payload = new HashMap<>();
         payload.put("tripScheduleId", tripScheduleId);
@@ -233,7 +242,7 @@ class BookingFlowIntegrationTest {
 
     @Test
     void legacyConfirmedStatusFilterShouldReturnBookedRecords() throws Exception {
-        String customerToken = registerCustomerAndGetToken("legacy-filter-" + UUID.randomUUID() + "@example.com");
+        String customerToken = createCustomerAndGetToken("legacy-filter-" + UUID.randomUUID() + "@example.com");
 
         mockMvc.perform(post("/api/bookings")
                         .header("Authorization", "Bearer " + customerToken)
@@ -254,7 +263,7 @@ class BookingFlowIntegrationTest {
 
     @Test
     void onlineDirectBookingShouldRequireCheckoutFlow() throws Exception {
-        String customerToken = registerCustomerAndGetToken("online-direct-" + UUID.randomUUID() + "@example.com");
+        String customerToken = createCustomerAndGetToken("online-direct-" + UUID.randomUUID() + "@example.com");
 
         mockMvc.perform(post("/api/bookings")
                         .header("Authorization", "Bearer " + customerToken)
@@ -266,7 +275,7 @@ class BookingFlowIntegrationTest {
 
     @Test
     void onlinePaymentFlowShouldMarkBookingPaidAfterVerification() throws Exception {
-        String customerToken = registerCustomerAndGetToken("online-flow-" + UUID.randomUUID() + "@example.com");
+        String customerToken = createCustomerAndGetToken("online-flow-" + UUID.randomUUID() + "@example.com");
 
         String lockResponse = mockMvc.perform(post("/api/bookings/locks")
                         .header("Authorization", "Bearer " + customerToken)
@@ -313,8 +322,8 @@ class BookingFlowIntegrationTest {
 
     @Test
     void seatLockShouldBlockOtherUsersUntilConfirmed() throws Exception {
-        String firstUserToken = registerCustomerAndGetToken("lock-a-" + UUID.randomUUID() + "@example.com");
-        String secondUserToken = registerCustomerAndGetToken("lock-b-" + UUID.randomUUID() + "@example.com");
+        String firstUserToken = createCustomerAndGetToken("lock-a-" + UUID.randomUUID() + "@example.com");
+        String secondUserToken = createCustomerAndGetToken("lock-b-" + UUID.randomUUID() + "@example.com");
 
         String lockResponse = mockMvc.perform(post("/api/bookings/locks")
                         .header("Authorization", "Bearer " + firstUserToken)
@@ -346,7 +355,7 @@ class BookingFlowIntegrationTest {
 
     @Test
     void customerBookingFlowShouldSearchBookFetchAndListHistory() throws Exception {
-        String customerToken = registerCustomerAndGetToken("booking-flow-" + UUID.randomUUID() + "@example.com");
+        String customerToken = createCustomerAndGetToken("booking-flow-" + UUID.randomUUID() + "@example.com");
         String travelDate = LocalDate.now().plusDays(1).toString();
 
         String schedulesResponse = mockMvc.perform(get("/api/schedules")
@@ -429,7 +438,7 @@ class BookingFlowIntegrationTest {
         // A direct booking attempt for an out-of-window trip is rejected server-side.
         schedule.setTravelDate(LocalDate.now().plusDays(7));
         tripScheduleRepository.save(schedule);
-        String customerToken = registerCustomerAndGetToken("window-" + UUID.randomUUID() + "@example.com");
+        String customerToken = createCustomerAndGetToken("window-" + UUID.randomUUID() + "@example.com");
         mockMvc.perform(post("/api/bookings")
                         .header("Authorization", "Bearer " + customerToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -442,7 +451,7 @@ class BookingFlowIntegrationTest {
     void customerCanReviewCompletedTripAndPublicReviewEndpointsExposeIt() throws Exception {
         // Book while the trip is still inside the booking window, then roll its travel
         // date into the past to simulate a completed trip that is eligible for review.
-        String customerToken = registerCustomerAndGetToken("review-flow-" + UUID.randomUUID() + "@example.com");
+        String customerToken = createCustomerAndGetToken("review-flow-" + UUID.randomUUID() + "@example.com");
         String bookingResponse = mockMvc.perform(post("/api/bookings")
                         .header("Authorization", "Bearer " + customerToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -495,8 +504,8 @@ class BookingFlowIntegrationTest {
 
     @Test
     void releasingSeatLockShouldMakeSeatAvailableToAnotherCustomer() throws Exception {
-        String firstUserToken = registerCustomerAndGetToken("release-lock-a-" + UUID.randomUUID() + "@example.com");
-        String secondUserToken = registerCustomerAndGetToken("release-lock-b-" + UUID.randomUUID() + "@example.com");
+        String firstUserToken = createCustomerAndGetToken("release-lock-a-" + UUID.randomUUID() + "@example.com");
+        String secondUserToken = createCustomerAndGetToken("release-lock-b-" + UUID.randomUUID() + "@example.com");
 
         String lockResponse = mockMvc.perform(post("/api/bookings/locks")
                         .header("Authorization", "Bearer " + firstUserToken)
@@ -541,7 +550,7 @@ class BookingFlowIntegrationTest {
 
     @Test
     void cancellingBookingShouldFreeSeatAndAppearInCancelledHistory() throws Exception {
-        String customerToken = registerCustomerAndGetToken("cancel-flow-" + UUID.randomUUID() + "@example.com");
+        String customerToken = createCustomerAndGetToken("cancel-flow-" + UUID.randomUUID() + "@example.com");
 
         String bookingResponse = mockMvc.perform(post("/api/bookings")
                         .header("Authorization", "Bearer " + customerToken)
@@ -585,7 +594,7 @@ class BookingFlowIntegrationTest {
 
     @Test
     void adminPagedBookingsAndMetricsShouldIncludeCancelledRecords() throws Exception {
-        String customerToken = registerCustomerAndGetToken("admin-cancel-view-" + UUID.randomUUID() + "@example.com");
+        String customerToken = createCustomerAndGetToken("admin-cancel-view-" + UUID.randomUUID() + "@example.com");
 
         String bookingResponse = mockMvc.perform(post("/api/bookings")
                         .header("Authorization", "Bearer " + customerToken)
@@ -623,7 +632,7 @@ class BookingFlowIntegrationTest {
 
     @Test
     void adminBookingsEndpointShouldRequireAdminRole() throws Exception {
-        String customerToken = registerCustomerAndGetToken("customer2@example.com");
+        String customerToken = createCustomerAndGetToken("customer2@example.com");
 
         mockMvc.perform(get("/api/admin/bookings").header("Authorization", "Bearer " + customerToken))
                 .andExpect(status().isForbidden());
@@ -641,7 +650,7 @@ class BookingFlowIntegrationTest {
 
     @Test
     void adminMetricsTrendEndpointShouldRequireAdminAndReturnDailyData() throws Exception {
-        String customerToken = registerCustomerAndGetToken("trend-customer-" + UUID.randomUUID() + "@example.com");
+        String customerToken = createCustomerAndGetToken("trend-customer-" + UUID.randomUUID() + "@example.com");
 
         mockMvc.perform(post("/api/bookings")
                         .header("Authorization", "Bearer " + customerToken)
@@ -670,8 +679,8 @@ class BookingFlowIntegrationTest {
 
     @Test
     void concurrentSameSeatBookingShouldAllowOnlyOneConfirmation() throws Exception {
-        String tokenOne = registerCustomerAndGetToken("race-1-" + UUID.randomUUID() + "@example.com");
-        String tokenTwo = registerCustomerAndGetToken("race-2-" + UUID.randomUUID() + "@example.com");
+        String tokenOne = createCustomerAndGetToken("race-1-" + UUID.randomUUID() + "@example.com");
+        String tokenTwo = createCustomerAndGetToken("race-2-" + UUID.randomUUID() + "@example.com");
 
         CountDownLatch readyLatch = new CountDownLatch(2);
         CountDownLatch startLatch = new CountDownLatch(1);
@@ -709,9 +718,16 @@ class BookingFlowIntegrationTest {
     }
 
     @Test
-    void forgotPasswordFlowShouldResetPasswordAndAllowLogin() throws Exception {
+    void forgotPasswordFlowShouldResetAdminPasswordAndAllowLogin() throws Exception {
+        // Only admin accounts can use a password, so the reset flow is exercised on one.
         String email = "forgot-" + UUID.randomUUID() + "@example.com";
-        registerCustomerAndGetToken(email);
+        AppUser admin = new AppUser();
+        admin.setName("Second Admin");
+        admin.setEmail(email);
+        admin.setPasswordHash(passwordEncoder.encode("Secret123"));
+        admin.setRole(UserRole.ADMIN);
+        admin.setActive(true);
+        userRepository.save(admin);
 
         Map<String, Object> forgotPayload = new HashMap<>();
         forgotPayload.put("email", email);
@@ -966,21 +982,19 @@ class BookingFlowIntegrationTest {
         assertThat(FarePolicy.fareFor(route, nonAcBus)).isEqualByComparingTo("250.00");
     }
 
-    private String registerCustomerAndGetToken(String email) throws Exception {
-        Map<String, Object> registerPayload = new HashMap<>();
-        registerPayload.put("name", "Test Customer");
-        registerPayload.put("email", email);
-        registerPayload.put("password", "Secret123");
-
-        String response = mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(registerPayload)))
-                .andExpect(status().isCreated())
-                .andReturn()
-                .getResponse()
-                .getContentAsString();
-
-        return objectMapper.readTree(response).get("token").asText();
+    /** Customers no longer sign up with a password (they verify an email code), so create one directly. */
+    private String createCustomerAndGetToken(String email) {
+        AppUser customer = userRepository.findByEmailIgnoreCase(email).orElseGet(() -> {
+            AppUser user = new AppUser();
+            user.setName("Test Customer");
+            user.setEmail(email);
+            user.setPasswordHash(passwordEncoder.encode(UUID.randomUUID().toString()));
+            user.setRole(UserRole.CUSTOMER);
+            user.setActive(true);
+            user.setEmailVerified(true);
+            return userRepository.save(user);
+        });
+        return jwtService.generateToken(customer);
     }
 
     private String loginAndGetToken(String email, String password) throws Exception {

@@ -11,9 +11,9 @@ import com.travel.travelapp.dto.MessageResponse;
 import com.travel.travelapp.dto.OtpRequest;
 import com.travel.travelapp.dto.OtpRequestResponse;
 import com.travel.travelapp.dto.OtpVerifyRequest;
-import com.travel.travelapp.dto.RegisterRequest;
 import com.travel.travelapp.dto.ResetPasswordRequest;
 import com.travel.travelapp.dto.UpdateProfileRequest;
+import com.travel.travelapp.exception.GoneException;
 import com.travel.travelapp.service.AuthRateLimiter;
 import com.travel.travelapp.service.AuthService;
 import com.travel.travelapp.service.OtpService;
@@ -41,10 +41,13 @@ public class AuthController {
     private final OtpService otpService;
     private final AuthRateLimiter rateLimiter;
 
+    /**
+     * Password sign-up is closed: it let anyone claim an email address they don't own.
+     * New customers get an account the first time they verify an email code.
+     */
     @PostMapping("/register")
-    @ResponseStatus(HttpStatus.CREATED)
-    public AuthResponse register(@Valid @RequestBody RegisterRequest request) {
-        return authService.registerCustomer(request);
+    public void register() {
+        throw new GoneException("Sign up with an email code instead");
     }
 
     @PostMapping("/login")

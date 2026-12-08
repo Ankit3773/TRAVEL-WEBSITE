@@ -12,6 +12,7 @@ Start from the root `.env.example` and add production values:
 - `DB_USERNAME`
 - `DB_PASSWORD`
 - `JWT_SECRET`
+- `APP_OTP_PEPPER` (at least 32 bytes, e.g. `openssl rand -base64 48`; the app refuses to start in prod without it)
 - `APP_ADMIN_EMAIL`
 - `APP_ADMIN_PASSWORD`
 - `APP_PAYMENT_GATEWAY`

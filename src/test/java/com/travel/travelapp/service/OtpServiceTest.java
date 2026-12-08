@@ -33,6 +33,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.env.MockEnvironment;
 
 class OtpServiceTest {
 
@@ -47,9 +48,8 @@ class OtpServiceTest {
 
     @BeforeEach
     void setUp() {
-        OtpChallengeRepository repository = inMemoryRepository();
         turnstileVerifier = mock(TurnstileVerifier.class);
-        otpService = new OtpService(repository, sender, turnstileVerifier, new AuthRateLimiter(clock), clock, false, PEPPER);
+        otpService = newService(PEPPER, new MockEnvironment());
     }
 
     @Test
@@ -208,6 +208,35 @@ class OtpServiceTest {
 
         OtpRequestResponse retry = request("smtp@example.com");
         assertThat(store).containsKey(retry.challengeId());
+    }
+
+    @Test
+    void prodRefusesToStartWithoutAStrongPepper() {
+        MockEnvironment prod = new MockEnvironment();
+        prod.setActiveProfiles("prod");
+        String thirtyOneBytes = "x".repeat(OtpService.MIN_PROD_PEPPER_BYTES - 1);
+
+        for (String weak : new String[] {null, "", "   ", thirtyOneBytes}) {
+            assertThatThrownBy(() -> newService(weak, prod))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("APP_OTP_PEPPER")
+                    .hasMessageNotContaining(thirtyOneBytes);
+        }
+        newService("y".repeat(OtpService.MIN_PROD_PEPPER_BYTES), prod);
+    }
+
+    @Test
+    void outsideProdAMissingPepperFallsBackToARandomOne() {
+        OtpService local = newService("", new MockEnvironment());
+        OtpRequestResponse response = local.requestCode(OtpChannel.EMAIL, "dev@example.com", null, IP);
+
+        assertThat(local.verifyCode(response.challengeId(), sender.lastCodeFor("dev@example.com")).destination())
+                .isEqualTo("dev@example.com");
+    }
+
+    private OtpService newService(String pepper, MockEnvironment environment) {
+        return new OtpService(inMemoryRepository(), sender, turnstileVerifier, new AuthRateLimiter(clock), clock,
+                false, pepper, environment);
     }
 
     private OtpRequestResponse request(String email) {

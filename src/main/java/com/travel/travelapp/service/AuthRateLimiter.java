@@ -32,8 +32,8 @@ public class AuthRateLimiter {
             new Limit(5, Duration.ofHours(1), "Too many codes requested. Try again later.");
     static final Limit OTP_VERIFIES_PER_IP =
             new Limit(10, Duration.ofMinutes(1), "Too many attempts. Wait a minute and try again.");
-    static final Limit LOGIN_FAILURES =
-            new Limit(5, Duration.ofMinutes(15), "Too many failed logins. Try again later.");
+    static final Limit LOGIN_ATTEMPTS =
+            new Limit(5, Duration.ofMinutes(15), "Too many login attempts. Try again later.");
 
     /** Longest window above; older timestamps are irrelevant to every limit. */
     private static final Duration MAX_WINDOW = Duration.ofHours(1);
@@ -65,30 +65,17 @@ public class AuthRateLimiter {
         acquire("otp-verify-ip:" + ip, OTP_VERIFIES_PER_IP);
     }
 
-    public void checkLoginAllowed(String email, String ip) {
-        Instant now = clock.instant();
-        long[] wait = {0};
-        events.computeIfPresent(loginKey(email, ip), (key, deque) -> {
-            prune(deque, now);
-            wait[0] = secondsUntilAllowed(deque, now, LOGIN_FAILURES);
-            return deque.isEmpty() ? null : deque;
-        });
-        if (wait[0] > 0) {
-            throw new TooManyRequestsException(LOGIN_FAILURES.message(), wait[0]);
-        }
+    /**
+     * Reserves one of the 5 password attempts per 15 min for this email+IP <em>before</em> the
+     * password is checked. Reserving is atomic, so parallel guesses cannot all slip past a
+     * separate "check, then record the failure" pair. Attempts are counted, not failures.
+     */
+    public void acquireLoginAttempt(String email, String ip) {
+        acquire(loginKey(email, ip), LOGIN_ATTEMPTS);
     }
 
-    public void recordLoginFailure(String email, String ip) {
-        Instant now = clock.instant();
-        events.compute(loginKey(email, ip), (key, existing) -> {
-            Deque<Instant> deque = existing != null ? existing : new ArrayDeque<>();
-            prune(deque, now);
-            deque.addLast(now);
-            return deque;
-        });
-    }
-
-    public void clearLoginFailures(String email, String ip) {
+    /** A correct password frees the reserved attempts. */
+    public void clearLoginAttempts(String email, String ip) {
         events.remove(loginKey(email, ip));
     }
 

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.lessThanOrEqualTo;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -19,14 +20,22 @@ import com.travel.travelapp.entity.TripSchedule;
 import com.travel.travelapp.entity.UserRole;
 import com.travel.travelapp.repository.TripScheduleRepository;
 import com.travel.travelapp.repository.UserRepository;
+import com.travel.travelapp.service.GoogleIdentityService;
 import com.travel.travelapp.support.CapturingOtpSender;
+import com.travel.travelapp.support.CountingPasswordEncoder;
 import com.travel.travelapp.support.MutableClock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,6 +48,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -63,6 +73,12 @@ class OtpLoginIntegrationTest {
         CapturingOtpSender capturingOtpSender() {
             return new CapturingOtpSender();
         }
+
+        @Bean
+        @Primary
+        CountingPasswordEncoder countingPasswordEncoder() {
+            return new CountingPasswordEncoder();
+        }
     }
 
     @Autowired
@@ -79,6 +95,12 @@ class OtpLoginIntegrationTest {
 
     @Autowired
     private TripScheduleRepository tripScheduleRepository;
+
+    @Autowired
+    private CountingPasswordEncoder passwordEncoder;
+
+    @MockitoBean
+    private GoogleIdentityService googleIdentityService;
 
     private static final AtomicInteger IP_COUNTER = new AtomicInteger();
 
@@ -121,35 +143,83 @@ class OtpLoginIntegrationTest {
     }
 
     @Test
-    void existingPasswordUserLogsIntoTheSameAccount() throws Exception {
+    void codeLoginTakesOverAnUnverifiedAccountAndKillsItsOldPassword() throws Exception {
+        // An account made with the old password sign-up, possibly by someone who doesn't own the mailbox.
         String email = unique("pwd") + "@example.com";
-        Long existingId = json(mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(
-                                Map.of("name", "Ravi Kumar", "email", email, "password", "Secret123"))))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString()).get("userId").asLong();
+        AppUser legacy = createAccount(email, "AttackerPass1", UserRole.CUSTOMER, false);
+        assertThat(passwordEncoder.matches("AttackerPass1", legacy.getPasswordHash())).isTrue();
 
         String ip = uniqueIp();
         String challengeId = challengeIdFrom(requestCode(email.toUpperCase(), ip).andExpect(status().isAccepted()));
-
         verify(challengeId, sender.lastCodeFor(email), ip)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.userId").value(existingId))
+                .andExpect(jsonPath("$.userId").value(legacy.getId()))
                 .andExpect(jsonPath("$.name").value("Ravi Kumar"))
                 .andExpect(jsonPath("$.newUser").value(false));
 
-        assertThat(userRepository.findByEmailIgnoreCase(email).orElseThrow().getEmailVerified()).isTrue();
+        AppUser after = userRepository.findByEmailIgnoreCase(email).orElseThrow();
+        assertThat(after.getEmailVerified()).isTrue();
+        assertThat(passwordEncoder.matches("AttackerPass1", after.getPasswordHash())).isFalse();
+        login(email, "AttackerPass1", uniqueIp())
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("Invalid email or password"));
+    }
+
+    @Test
+    void googleSignInAlsoKillsThePasswordOfAnUnverifiedAccount() throws Exception {
+        String email = unique("gis") + "@example.com";
+        AppUser legacy = createAccount(email, "AttackerPass1", UserRole.CUSTOMER, false);
+        String credential = "test-credential-" + UUID.randomUUID();
+        when(googleIdentityService.verifyCredential(credential))
+                .thenReturn(new GoogleIdentityService.GoogleProfile("google-" + UUID.randomUUID(), email, "Ravi Kumar"));
+
+        mockMvc.perform(post("/api/auth/google")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("credential", credential))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userId").value(legacy.getId()));
+
+        AppUser after = userRepository.findByEmailIgnoreCase(email).orElseThrow();
+        assertThat(after.getEmailVerified()).isTrue();
+        assertThat(passwordEncoder.matches("AttackerPass1", after.getPasswordHash())).isFalse();
+    }
+
+    @Test
+    void passwordSignUpIsGone() throws Exception {
+        String email = unique("signup") + "@example.com";
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                Map.of("name", "Ravi Kumar", "email", email, "password", "Secret123"))))
+                .andExpect(status().isGone())
+                .andExpect(jsonPath("$.error").value("Sign up with an email code instead"));
+        assertThat(userRepository.findByEmailIgnoreCase(email)).isEmpty();
+    }
+
+    @Test
+    void customerPasswordLoginFailsLikeAWrongPassword() throws Exception {
+        String email = unique("cust") + "@example.com";
+        createAccount(email, "Secret123", UserRole.CUSTOMER, true);
+
+        login(email, "Secret123", uniqueIp())
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("Invalid email or password"));
+        login(unique("nobody") + "@example.com", "Secret123", uniqueIp())
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("Invalid email or password"));
+
+        // It still counts against the attempt limit.
+        String ip = uniqueIp();
+        for (int i = 0; i < 5; i++) {
+            login(email, "Secret123", ip).andExpect(status().isUnauthorized());
+        }
+        login(email, "Secret123", ip).andExpect(status().isTooManyRequests());
     }
 
     @Test
     void knownAndUnknownEmailsGetTheSameResponse() throws Exception {
         String known = unique("known") + "@example.com";
-        mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(
-                                Map.of("name", "Known User", "email", known, "password", "Secret123"))))
-                .andExpect(status().isCreated());
+        createAccount(known, "Secret123", UserRole.CUSTOMER, true);
         String unknown = unique("known") + "@example.com";
         String ip = uniqueIp();
 
@@ -258,19 +328,39 @@ class OtpLoginIntegrationTest {
                 .andExpect(jsonPath("$.role").value("ADMIN"));
 
         String challengeId = challengeIdFrom(requestCode("admin@narayantravels.in", ip));
-        verify(challengeId, sender.lastCodeFor("admin@narayantravels.in"), ip)
+        String code = sender.lastCodeFor("admin@narayantravels.in");
+        verify(challengeId, code, ip)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("Admin accounts sign in on the admin console"));
+
+        // Refusing the account must not roll back the spent code.
+        verify(challengeId, code, ip)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Code expired, request a new one"));
     }
 
     @Test
-    void passwordLoginLocksAfterFiveFailuresPerEmailAndIp() throws Exception {
+    void disabledAccountIsRefusedAndTheCodeStaysSpent() throws Exception {
+        String email = unique("disabled") + "@example.com";
+        AppUser user = createAccount(email, "Secret123", UserRole.CUSTOMER, true);
+        user.setActive(false);
+        userRepository.save(user);
+
+        String ip = uniqueIp();
+        String challengeId = challengeIdFrom(requestCode(email, ip));
+        String code = sender.lastCodeFor(email);
+        verify(challengeId, code, ip)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("This account is disabled. Please contact support."));
+        verify(challengeId, code, ip)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Code expired, request a new one"));
+    }
+
+    @Test
+    void passwordLoginLocksAfterFiveAttemptsPerEmailAndIp() throws Exception {
         String email = unique("brute") + "@example.com";
-        mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(
-                                Map.of("name", "Brute Target", "email", email, "password", "Secret123"))))
-                .andExpect(status().isCreated());
+        createAccount(email, "Secret123", UserRole.ADMIN, true);
         String attackerIp = uniqueIp();
 
         for (int i = 0; i < 5; i++) {
@@ -285,6 +375,38 @@ class OtpLoginIntegrationTest {
 
         clock.advance(Duration.ofMinutes(15).plusSeconds(1));
         login(email, "Secret123", attackerIp).andExpect(status().isOk());
+    }
+
+    @Test
+    void parallelWrongPasswordsCannotSlipPastTheLockout() throws Exception {
+        String email = unique("race") + "@example.com";
+        createAccount(email, "Secret123", UserRole.ADMIN, true);
+        String wrongPassword = "wrong-" + UUID.randomUUID();
+        String ip = uniqueIp();
+        int requests = 20;
+
+        ExecutorService pool = Executors.newFixedThreadPool(requests);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            List<Future<Integer>> futures = new ArrayList<>();
+            for (int i = 0; i < requests; i++) {
+                futures.add(pool.submit(() -> {
+                    start.await();
+                    return login(email, wrongPassword, ip).andReturn().getResponse().getStatus();
+                }));
+            }
+            start.countDown();
+
+            List<Integer> statuses = new ArrayList<>();
+            for (Future<Integer> future : futures) {
+                statuses.add(future.get(60, TimeUnit.SECONDS));
+            }
+            assertThat(passwordEncoder.checksOf(wrongPassword)).isLessThanOrEqualTo(5);
+            assertThat(statuses).filteredOn(status -> status == 401).hasSize(5);
+            assertThat(statuses).filteredOn(status -> status == 429).hasSize(requests - 5);
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     @Test
@@ -303,6 +425,18 @@ class OtpLoginIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("turnstileSiteKey: ''")))
                 .andExpect(content().string(containsString("smsEnabled: false")));
+    }
+
+    /** An account as the old password sign-up (or the admin setup) would have left it. */
+    private AppUser createAccount(String email, String password, UserRole role, boolean emailVerified) {
+        AppUser user = new AppUser();
+        user.setName("Ravi Kumar");
+        user.setEmail(email);
+        user.setPasswordHash(passwordEncoder.encode(password));
+        user.setRole(role);
+        user.setActive(true);
+        user.setEmailVerified(emailVerified);
+        return userRepository.save(user);
     }
 
     private String loginWithCode(String email) throws Exception {
