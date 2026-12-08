@@ -11,7 +11,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * The one rule for "can this trip still be sold": a trip is bookable only while
- * now < departure - cutoff. Search, the seats endpoint and every booking/payment step use it,
+ * now < departure - cutoff. Search, the seats endpoint, locking, booking, confirming a lock and
+ * payment checkout use it (payment verify does not: an unexpired, paid lock is honoured),
  * so what the customer sees and what the server accepts can never disagree.
  */
 @Component
@@ -51,7 +52,7 @@ public class BookingCutoffPolicy {
     public void ensureOpen(TripSchedule schedule) {
         if (!isOpen(schedule)) {
             throw new BookingClosedException(
-                    "Booking for this bus has closed (departed at " + schedule.getDepartureTime().format(HH_MM) + ")");
+                    "Booking for this bus has closed (departs at " + schedule.getDepartureTime().format(HH_MM) + ")");
         }
     }
 }

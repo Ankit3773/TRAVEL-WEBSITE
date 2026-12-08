@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.travel.travelapp.entity.AppUser;
+import com.travel.travelapp.entity.Booking;
 import com.travel.travelapp.entity.Bus;
 import com.travel.travelapp.entity.BusType;
 import com.travel.travelapp.entity.PaymentMode;
@@ -51,7 +52,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * Departed (or about-to-depart) buses can't be searched, locked, booked or paid for.
+ * Departed (or about-to-depart) buses can't be searched, locked, booked or checked out; a paid,
+ * unexpired lock taken before the cutoff is still confirmed.
  * The clock is pinned to Indian local time on 9 Dec 2026; the cutoff is the default 15 minutes.
  */
 @SpringBootTest(properties = {
@@ -65,7 +67,7 @@ import org.springframework.test.web.servlet.ResultActions;
 class BookingCutoffIntegrationTest {
 
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 9);
-    private static final String CLOSED_0900 = "Booking for this bus has closed (departed at 09:00)";
+    private static final String CLOSED_0900 = "Booking for this bus has closed (departs at 09:00)";
 
     @TestConfiguration
     static class TestBeans {
@@ -163,28 +165,40 @@ class BookingCutoffIntegrationTest {
     }
 
     @Test
-    void paymentVerifiedAfterTheCutoffIsRefusedAndTheSeatIsReleased() throws Exception {
+    void paymentForAnUnexpiredLockTakenBeforeTheCutoffIsStillConfirmed() throws Exception {
+        // The gateway has charged the customer, so the seat must be theirs even after the cutoff.
         at(TODAY, 8, 40);
         long bookingId = id(lock(nineAm, 4, PaymentMode.ONLINE, customerToken).andExpect(status().isCreated()));
-        String sessionId = objectMapper.readTree(mockMvc.perform(
-                        post("/api/bookings/locks/{id}/payments/checkout", bookingId)
-                                .header("Authorization", "Bearer " + customerToken))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString()).get("paymentSessionId").asText();
+        String sessionId = checkout(bookingId);
 
         at(TODAY, 8, 50);
-        mockMvc.perform(post("/api/bookings/locks/{id}/payments/verify", bookingId)
-                        .header("Authorization", "Bearer " + customerToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("paymentSessionId", sessionId, "paymentId", "mock-late-1"))))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value(CLOSED_0900))
-                .andExpect(jsonPath("$.code").value("BOOKING_CLOSED"));
-
-        assertThat(bookingRepository.findById(bookingId)).isEmpty();
+        verify(bookingId, sessionId, "mock-late-1")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bookingStatus").value("BOOKED"))
+                .andExpect(jsonPath("$.paymentStatus").value("PAID"));
         mockMvc.perform(get("/api/schedules/{id}/seats", nineAm))
-                .andExpect(jsonPath("$.lockedSeats.length()").value(0))
-                .andExpect(jsonPath("$.bookedSeats.length()").value(0));
+                .andExpect(jsonPath("$.bookedSeats[0]").value(4))
+                .andExpect(jsonPath("$.bookingOpen").value(false));
+    }
+
+    @Test
+    void paymentForAnExpiredLockIsStillRefusedAfterTheCutoff() throws Exception {
+        at(TODAY, 8, 40);
+        long bookingId = id(lock(nineAm, 4, PaymentMode.ONLINE, customerToken).andExpect(status().isCreated()));
+        String sessionId = checkout(bookingId);
+
+        // Lock expiry runs on real time (app.booking.lock-minutes); expire this lock as if its 5 minutes ran out.
+        Booking lock = bookingRepository.findById(bookingId).orElseThrow();
+        lock.setLockExpiresAt(LocalDateTime.now().minusSeconds(1));
+        bookingRepository.save(lock);
+
+        at(TODAY, 8, 50);
+        verify(bookingId, sessionId, "mock-late-2")
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value("Booking not found"));
+        mockMvc.perform(get("/api/schedules/{id}/seats", nineAm))
+                .andExpect(jsonPath("$.bookedSeats.length()").value(0))
+                .andExpect(jsonPath("$.lockedSeats.length()").value(0));
     }
 
     @Test
@@ -312,6 +326,20 @@ class BookingCutoffIntegrationTest {
         payload.put("passengerPhone", "9876543210");
         payload.put("paymentMode", mode.name());
         return payload;
+    }
+
+    private String checkout(long bookingId) throws Exception {
+        return objectMapper.readTree(mockMvc.perform(post("/api/bookings/locks/{id}/payments/checkout", bookingId)
+                        .header("Authorization", "Bearer " + customerToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()).get("paymentSessionId").asText();
+    }
+
+    private ResultActions verify(long bookingId, String sessionId, String paymentId) throws Exception {
+        return mockMvc.perform(post("/api/bookings/locks/{id}/payments/verify", bookingId)
+                .header("Authorization", "Bearer " + customerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(Map.of("paymentSessionId", sessionId, "paymentId", paymentId))));
     }
 
     private long id(ResultActions result) throws Exception {

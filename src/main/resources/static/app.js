@@ -509,7 +509,7 @@ const BOOKING_CLOSED_CODE = 'BOOKING_CLOSED';
 
 function bookingClosedMessage() {
   const time = (state.selectedSchedule?.departureTime || '').slice(0, 5);
-  return time ? `Booking closed — this bus departed at ${time}` : 'Booking closed for this bus';
+  return time ? `Booking for this bus has closed (departs at ${time})` : 'Booking for this bus has closed';
 }
 
 // The trip no longer sells seats: stop polling, drop the pending seat (the server has already

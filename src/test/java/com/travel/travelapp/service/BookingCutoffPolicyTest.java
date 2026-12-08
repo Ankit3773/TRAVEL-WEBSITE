@@ -40,7 +40,7 @@ class BookingCutoffPolicyTest {
         assertThat(policy.isOpen(nine)).isFalse();
         assertThatThrownBy(() -> policy.ensureOpen(nine))
                 .isInstanceOf(BookingClosedException.class)
-                .hasMessage("Booking for this bus has closed (departed at 09:00)");
+                .hasMessage("Booking for this bus has closed (departs at 09:00)");
     }
 
     @Test

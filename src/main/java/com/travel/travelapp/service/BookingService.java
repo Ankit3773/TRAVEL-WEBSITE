@@ -260,7 +260,7 @@ public class BookingService {
                 .build();
     }
 
-    @Transactional(noRollbackFor = BookingClosedException.class)
+    @Transactional
     public BookingResponse verifyPayment(
             Long bookingId,
             VerifyPaymentRequest request,
@@ -270,8 +270,9 @@ public class BookingService {
         purgeExpiredLocks(now);
 
         Booking booking = loadAccessibleBooking(bookingId, userEmail, isAdmin);
+        // No departure cutoff here: a lock taken before the cutoff that is still unexpired has
+        // already been paid for at the gateway, so it must be confirmed, not refused.
         ensureLockIsActiveForPayment(booking, now);
-        ensureOpenOrReleaseLock(booking, booking.getTripSchedule());
         if (booking.getPaymentMode() != PaymentMode.ONLINE) {
             throw new BadRequestException("Only ONLINE bookings can be verified through payment checkout");
         }
