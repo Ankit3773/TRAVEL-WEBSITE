@@ -33,6 +33,13 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
+    @ExceptionHandler(BookingClosedException.class)
+    public ResponseEntity<Map<String, Object>> handleBookingClosed(BookingClosedException ex) {
+        Map<String, Object> body = buildBody(HttpStatus.BAD_REQUEST, ex.getMessage());
+        body.put("code", BookingClosedException.CODE);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
+    }
+
     @ExceptionHandler(GoneException.class)
     public ResponseEntity<Map<String, Object>> handleGone(GoneException ex) {
         return buildResponse(HttpStatus.GONE, ex.getMessage());
