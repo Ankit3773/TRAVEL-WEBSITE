@@ -6,6 +6,7 @@
   <title>NARAYAN TRAVELS - Bus Results</title>
   <link rel="icon" type="image/png" href="/logo-narayan-travels.png?v=2" />
   <link rel="stylesheet" href="/styles.css?v=20260313-9" />
+  <link rel="stylesheet" href="/auth-ui.css?v=1" />
 </head>
 <body data-page="results">
   <div class="bg-shape bg-shape-1"></div>
@@ -24,122 +25,12 @@
           <p class="subtitle">Select a bus, choose your seat, and complete your booking.</p>
         </div>
       </div>
-      <div class="hero-actions">
-        <div class="account-menu-wrap">
-          <button
-            id="account-menu-btn"
-            class="account-trigger"
-            type="button"
-            aria-expanded="false"
-            aria-controls="account-menu"
-            aria-haspopup="dialog"
-          >
-            <span class="account-trigger-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" focusable="false">
-                <path d="M12 12a4.25 4.25 0 1 0-4.25-4.25A4.26 4.26 0 0 0 12 12Zm0 2.25c-4.06 0-7.35 2.2-7.35 4.92A.83.83 0 0 0 5.48 20h13.04a.83.83 0 0 0 .83-.83c0-2.72-3.29-4.92-7.35-4.92Z"></path>
-              </svg>
-            </span>
-            <span>Account</span>
-            <span class="account-trigger-caret" aria-hidden="true">▾</span>
+      <div class="nt-hero-side">
+        <div class="nt-header-account">
+          <button type="button" class="nt-account-btn" data-nt-account-btn aria-label="Account menu">
+            <span class="nt-avatar" aria-hidden="true"></span>
+            <span class="nt-account-label">Account</span>
           </button>
-
-          <div id="account-menu" class="account-menu hidden" role="dialog" aria-label="Account menu">
-            <div class="account-menu-head">
-              <h2>Choose customer or admin access</h2>
-              <p class="hint">Use one menu for customer login, signup, password reset, or admin access.</p>
-            </div>
-
-            <div class="account-status-row">
-              <div id="auth-status" class="summary account-status-summary">Not logged in.</div>
-              <button id="logout-btn" type="button" class="secondary auth-user-only hidden">Logout</button>
-            </div>
-
-            <div class="account-entry-grid">
-              <div class="account-entry-card auth-guest-only">
-                <p class="account-entry-label">Customer</p>
-                <h3>Customer access</h3>
-                <p class="hint">Login, sign up, reset password, or continue with Google.</p>
-              </div>
-              <a class="account-entry-card account-entry-link" href="/admin.html">
-                <p class="account-entry-label">Admin</p>
-                <h3>Admin login</h3>
-                <p class="hint">Open the admin login page for routes, schedules, buses, and booking controls.</p>
-              </a>
-            </div>
-
-            <div class="account-menu-tabs auth-guest-only">
-              <button type="button" class="account-menu-tab active" data-account-panel-tab="login">Login</button>
-              <button type="button" class="account-menu-tab" data-account-panel-tab="signup">Sign Up</button>
-              <button type="button" class="account-menu-tab" data-account-panel-tab="reset">Reset</button>
-            </div>
-
-            <div id="google-auth-block" class="google-auth-block auth-guest-only hidden">
-              <div class="google-auth-separator">
-                <span>or</span>
-              </div>
-              <div class="google-signin-shell">
-                <div class="google-signin-visual" aria-hidden="true">
-                  <span class="google-signin-icon">
-                    <svg viewBox="0 0 48 48" focusable="false">
-                      <path fill="#EA4335" d="M24 9.5c3.54 0 6.72 1.22 9.23 3.6l6.9-6.9C35.95 2.32 30.46 0 24 0 14.62 0 6.51 5.38 2.56 13.22l8.02 6.22C12.52 13.5 17.75 9.5 24 9.5Z"></path>
-                      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.14-3.08-.4-4.55H24v8.62h12.94c-.56 3.04-2.29 5.61-4.88 7.33l7.58 5.88c4.42-4.07 6.98-10.08 6.98-17.28Z"></path>
-                      <path fill="#FBBC05" d="M10.58 28.56A14.5 14.5 0 0 1 9.5 24c0-1.58.27-3.1.76-4.56l-8.02-6.22A24 24 0 0 0 0 24c0 3.87.93 7.53 2.58 10.78l8-6.22Z"></path>
-                      <path fill="#34A853" d="M24 48c6.48 0 11.92-2.13 15.9-5.79l-7.58-5.88c-2.1 1.41-4.79 2.24-8.32 2.24-6.25 0-11.48-4-13.42-9.94l-8 6.22C6.5 42.67 14.62 48 24 48Z"></path>
-                    </svg>
-                  </span>
-                  <span class="google-signin-text">Sign in with Google</span>
-                </div>
-                <div id="google-signin-button" class="google-signin-slot"></div>
-              </div>
-              <div id="google-auth-status" class="summary google-auth-status hidden"></div>
-            </div>
-
-            <section class="account-panel auth-guest-only" data-account-panel="login">
-              <form id="login-form" class="form auth-form">
-                <h3>Login</h3>
-                <label>Email<input id="login-email" type="email" autocomplete="email" required /></label>
-                <label>Password<input id="login-password" type="password" autocomplete="current-password" required /></label>
-                <div class="account-form-actions">
-                  <button type="submit">Login</button>
-                  <button id="forgot-toggle-btn" type="button" class="secondary">Forgot Password</button>
-                </div>
-              </form>
-            </section>
-
-            <section class="account-panel auth-guest-only hidden" data-account-panel="signup">
-              <form id="register-form" class="form auth-form">
-                <h3>Sign Up</h3>
-                <label>Name<input id="reg-name" type="text" autocomplete="name" required /></label>
-                <label>Email<input id="reg-email" type="email" autocomplete="email" required /></label>
-                <label>Password<input id="reg-password" type="password" autocomplete="new-password" minlength="6" required /></label>
-                <button type="submit">Create Account</button>
-              </form>
-            </section>
-
-            <section id="forgot-password-panel" class="account-panel auth-guest-only hidden" data-account-panel="reset">
-              <form id="forgot-password-form" class="form auth-form">
-                <h3>Forgot Password</h3>
-                <label>Email<input id="forgot-email" type="email" required /></label>
-                <button type="submit">Generate Reset Token</button>
-              </form>
-
-              <form id="reset-password-form" class="form auth-form">
-                <h3>Reset Password</h3>
-                <label>Reset Token<input id="reset-token" type="text" required /></label>
-                <label>New Password<input id="reset-new-password" type="password" minlength="6" required /></label>
-                <button type="submit">Update Password</button>
-              </form>
-
-              <div id="forgot-status" class="summary"></div>
-            </section>
-
-            <div class="account-user-card auth-user-only hidden">
-              <p class="hint">Use the My Bookings tab below to review or cancel upcoming trips.</p>
-              <div class="account-user-actions">
-                <a id="account-admin-link" class="ghost-btn admin-link-btn hidden" href="/admin.html">Admin Console</a>
-              </div>
-            </div>
-          </div>
         </div>
       </div>
     </div>
@@ -152,7 +43,6 @@
       <a class="site-nav-link" href="/experience.html">Travel Experience</a>
       <a class="site-nav-link" href="/help-center.html">Help Center</a>
       <a class="site-nav-link is-active" href="/results.html">Book Now</a>
-      <a class="site-nav-link" href="/login.html">Customer Login</a>
     </div>
   </section>
 
@@ -484,7 +374,7 @@
       </div>
     </section>
 
-    <section class="card workspace-hidden" data-workspace-panel="history">
+    <section class="card workspace-hidden" id="my-bookings-section" data-workspace-panel="history">
       <div class="section-head section-head-split">
         <div>
           <h2>My bookings</h2>
@@ -770,7 +660,7 @@
   </footer>
 
   <script src="/config.js"></script>
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="/auth-ui.js?v=1"></script>
   <script src="/app.js?v=20260313-10"></script>
 </body>
 </html>

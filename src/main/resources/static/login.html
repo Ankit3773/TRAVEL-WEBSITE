@@ -3,11 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NARAYAN TRAVELS - Login</title>
+  <title>Narayan Travels - Log in</title>
   <link rel="icon" type="image/png" href="/logo-narayan-travels.png?v=2" />
   <link rel="stylesheet" href="/styles.css?v=20260313-9" />
+  <link rel="stylesheet" href="/auth-ui.css?v=1" />
 </head>
-<body data-page="login">
+<!-- The login modal opens by itself (auth-ui.js). ?returnTo=/path sends the user back after login;
+     Google's redirect flow lands here with ?token= or ?error=. -->
+<body data-page="login" data-nt-login-page>
   <div class="bg-shape bg-shape-1"></div>
   <div class="bg-shape bg-shape-2"></div>
   <div class="bg-shape bg-shape-3"></div>
@@ -20,155 +23,38 @@
         </div>
         <div class="brand-copy">
           <p class="eyebrow">Narayan Travels</p>
-          <h1>Customer Login and Account Access</h1>
-          <p class="subtitle">Sign in, create an account, or reset your password from one dedicated customer page.</p>
-          <p class="hero-note">Use your account to continue seat selection, review bookings, and manage future trips.</p>
+          <h1>Log in to manage your bookings</h1>
+          <p class="subtitle">We email you a 6-digit code. No password to remember.</p>
         </div>
       </div>
-      <div class="hero-actions">
-        <div class="admin-hero-actions">
-          <a class="ghost-btn admin-link-btn" href="/">Back to Home</a>
-          <a class="ghost-btn admin-link-btn" href="/admin.html">Admin Console</a>
+      <div class="nt-hero-side">
+        <div class="nt-header-account">
+          <button type="button" class="nt-account-btn" data-nt-account-btn aria-label="Account menu">
+            <span class="nt-avatar" aria-hidden="true"></span>
+            <span class="nt-account-label">Account</span>
+          </button>
+        </div>
+        <div class="hero-actions">
+          <a class="ghost-btn" href="/index.html">Back to Home</a>
         </div>
       </div>
     </div>
   </header>
 
-  <main class="layout login-layout">
-    <section class="card login-auth-shell">
-      <div class="workflow-head login-shell-head">
+  <main class="layout">
+    <section class="card full-width">
+      <div class="section-head">
         <div>
-          <p class="section-tag">Account Access</p>
-          <h2>Welcome back</h2>
+          <p class="section-tag">Customer account</p>
+          <h2>Log in or sign up</h2>
         </div>
-        <div id="page-auth-status" class="flow-status login-flow-status">Enter your details to continue.</div>
       </div>
-
-      <div id="guest-auth-shell" class="login-panels">
-        <div class="account-menu-tabs login-tabs">
-          <button type="button" class="account-menu-tab active" data-login-panel-tab="login">Login</button>
-          <button type="button" class="account-menu-tab" data-login-panel-tab="signup">Sign Up</button>
-          <button type="button" class="account-menu-tab" data-login-panel-tab="reset">Reset</button>
-        </div>
-
-        <section class="login-panel" data-login-panel="login">
-          <form id="page-login-form" class="form auth-form">
-            <h3>Login</h3>
-            <label>Email<input id="page-login-email" type="email" autocomplete="email" required /></label>
-            <label>Password<input id="page-login-password" type="password" autocomplete="current-password" required /></label>
-            <div class="account-form-actions">
-              <button type="submit">Login</button>
-              <button id="page-forgot-toggle-btn" type="button" class="secondary">Forgot Password</button>
-            </div>
-          </form>
-          <div class="oauth-divider"><span>or</span></div>
-          <a class="google-signin-btn" href="/oauth2/authorization/google">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
-              <path fill="#EA4335" d="M24 9.5c3.14 0 5.95 1.08 8.17 2.85l6.09-6.09C34.46 3.09 29.5 1 24 1 14.82 1 7.07 6.48 3.96 14.18l7.08 5.5C12.74 13.64 17.94 9.5 24 9.5z"/>
-              <path fill="#4285F4" d="M46.64 24.5c0-1.64-.15-3.22-.42-4.75H24v9h12.73c-.56 2.94-2.21 5.43-4.69 7.1l7.19 5.58C43.44 37.28 46.64 31.36 46.64 24.5z"/>
-              <path fill="#FBBC05" d="M11.04 28.32A14.6 14.6 0 0 1 9.5 24c0-1.5.26-2.95.72-4.32l-7.08-5.5A23.93 23.93 0 0 0 0 24c0 3.87.92 7.52 2.55 10.74l8.49-6.42z"/>
-              <path fill="#34A853" d="M24 47c5.5 0 10.12-1.82 13.49-4.94l-7.19-5.58C28.54 37.84 26.37 38.5 24 38.5c-6.06 0-11.26-4.14-13.1-9.68l-8.35 6.42C5.9 42.62 14.28 47 24 47z"/>
-              <path fill="none" d="M0 0h48v48H0z"/>
-            </svg>
-            Continue with Google
-          </a>
-        </section>
-
-        <section class="login-panel hidden" data-login-panel="signup">
-          <form id="page-register-form" class="form auth-form">
-            <h3>Create Account</h3>
-            <label>Name<input id="page-reg-name" type="text" autocomplete="name" required /></label>
-            <label>Email<input id="page-reg-email" type="email" autocomplete="email" required /></label>
-            <label>Password<input id="page-reg-password" type="password" autocomplete="new-password" minlength="6" required /></label>
-            <button type="submit">Create Account</button>
-          </form>
-          <div class="oauth-divider"><span>or</span></div>
-          <a class="google-signin-btn" href="/oauth2/authorization/google">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
-              <path fill="#EA4335" d="M24 9.5c3.14 0 5.95 1.08 8.17 2.85l6.09-6.09C34.46 3.09 29.5 1 24 1 14.82 1 7.07 6.48 3.96 14.18l7.08 5.5C12.74 13.64 17.94 9.5 24 9.5z"/>
-              <path fill="#4285F4" d="M46.64 24.5c0-1.64-.15-3.22-.42-4.75H24v9h12.73c-.56 2.94-2.21 5.43-4.69 7.1l7.19 5.58C43.44 37.28 46.64 31.36 46.64 24.5z"/>
-              <path fill="#FBBC05" d="M11.04 28.32A14.6 14.6 0 0 1 9.5 24c0-1.5.26-2.95.72-4.32l-7.08-5.5A23.93 23.93 0 0 0 0 24c0 3.87.92 7.52 2.55 10.74l8.49-6.42z"/>
-              <path fill="#34A853" d="M24 47c5.5 0 10.12-1.82 13.49-4.94l-7.19-5.58C28.54 37.84 26.37 38.5 24 38.5c-6.06 0-11.26-4.14-13.1-9.68l-8.35 6.42C5.9 42.62 14.28 47 24 47z"/>
-              <path fill="none" d="M0 0h48v48H0z"/>
-            </svg>
-            Sign up with Google
-          </a>
-        </section>
-
-        <section class="login-panel hidden" data-login-panel="reset">
-          <div class="forgot-panel login-reset-grid">
-            <form id="page-forgot-password-form" class="form auth-form">
-              <h3>Forgot Password</h3>
-              <label>Email<input id="page-forgot-email" type="email" autocomplete="email" required /></label>
-              <button type="submit">Generate Reset Token</button>
-            </form>
-
-            <form id="page-reset-password-form" class="form auth-form">
-              <h3>Reset Password</h3>
-              <label>Reset Token<input id="page-reset-token" type="text" required /></label>
-              <label>New Password<input id="page-reset-new-password" type="password" autocomplete="new-password" minlength="6" required /></label>
-              <button type="submit">Update Password</button>
-            </form>
-          </div>
-
-          <div id="page-forgot-status" class="summary"></div>
-        </section>
-      </div>
-
-      <section id="login-page-user-card" class="login-user-shell hidden">
-        <div class="account-user-card login-user-card">
-          <p class="section-tag">Signed In</p>
-          <h3 id="page-user-heading">You are already logged in.</h3>
-          <p id="page-user-copy" class="hint">Use the actions below to continue.</p>
-          <div class="login-user-actions">
-            <a id="continue-link" class="ghost-btn admin-link-btn" href="/">Continue to Booking</a>
-            <button id="page-logout-btn" type="button" class="secondary">Logout</button>
-          </div>
-        </div>
-      </section>
+      <p>New here? Logging in with a code creates your account automatically.</p>
+      <button type="button" data-nt-open-login>Log in or sign up</button>
     </section>
-
-    <aside class="card login-side-shell">
-      <div class="section-head section-head-tight">
-        <div>
-          <p class="section-tag">Why Sign In</p>
-          <h2>Faster booking on repeat journeys</h2>
-        </div>
-      </div>
-
-      <div class="login-benefits-grid">
-        <article class="highlight-card login-benefit-card">
-          <span class="highlight-label">Trip control</span>
-          <strong>My Bookings</strong>
-          <p>Track confirmed seats, payment status, and cancellations without calling support.</p>
-        </article>
-
-        <article class="highlight-card login-benefit-card">
-          <span class="highlight-label">Faster checkout</span>
-          <strong>Saved access</strong>
-          <p>Login once and continue directly from seat selection to payment on the booking flow.</p>
-        </article>
-
-        <article class="highlight-card login-benefit-card">
-          <span class="highlight-label">Account recovery</span>
-          <strong>Self-service reset</strong>
-          <p>Generate a reset token and update your password from this page whenever access is blocked.</p>
-        </article>
-      </div>
-
-      <div class="login-help-card">
-        <p class="section-tag">Need Help</p>
-        <h3>Account access tips</h3>
-        <ul class="notes-list">
-          <li>Use the same email you used while booking or signing up.</li>
-          <li>New customer accounts are created with the `CUSTOMER` role automatically.</li>
-          <li>Admin access remains on the separate admin console.</li>
-        </ul>
-      </div>
-    </aside>
   </main>
 
   <script src="/config.js"></script>
-  <script src="/login.js"></script>
+  <script src="/auth-ui.js?v=1"></script>
 </body>
 </html>

@@ -147,7 +147,7 @@ public class AuthService {
             newUser.setEmailVerified(true);
             AppUser saved = userRepository.save(newUser);
             emailService.sendWelcomeEmail(saved.getEmail(), saved.getName());
-            return buildAuthResponse(saved);
+            return buildAuthResponse(saved, true);
         }
 
         AppUser user = existing.get();
@@ -164,7 +164,7 @@ public class AuthService {
         if (changed) {
             user = userRepository.save(user);
         }
-        return buildAuthResponse(user);
+        return buildAuthResponse(user, false);
     }
 
     @Transactional
