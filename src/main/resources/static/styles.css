@@ -851,6 +851,12 @@ button.secondary {
   cursor: pointer;
 }
 
+/* Trip past its booking cutoff: seats shown but not selectable */
+.seat.closed {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .seat.selected {
   border-color: #6d92d6;
   background: var(--seat-selected);

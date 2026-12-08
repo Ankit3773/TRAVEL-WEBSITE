@@ -254,7 +254,11 @@ async function api(url, options = {}) {
   const res = await fetch(resolveApiUrl(url), { ...options, headers });
   const isJson = res.headers.get('content-type')?.includes('application/json');
   const body = isJson ? await res.json() : null;
-  if (!res.ok) throw new Error(body?.error || 'Request failed');
+  if (!res.ok) {
+    const err = new Error(body?.error || 'Request failed');
+    err.code = body?.code || null;
+    throw err;
+  }
   return body;
 }
 
@@ -418,12 +422,13 @@ function renderSchedules(schedules) {
 
 function renderSeats(data) {
   state.seatData = data;
+  const closed = data.bookingOpen === false;
   const lockedSeats = data.lockedSeats || [];
   const booked = new Set(data.bookedSeats || []);
   const locked = new Set(lockedSeats);
   const available = new Set(data.availableSeats || []);
 
-  if (state.selectedSeat && !available.has(state.selectedSeat)) {
+  if (!closed && state.selectedSeat && !available.has(state.selectedSeat)) {
     state.selectedSeat = null;
     elements.bookingForm.classList.add('hidden');
     elements.bookingStatus.textContent = 'The previously selected seat is no longer available. Choose another seat.';
@@ -441,10 +446,17 @@ function renderSeats(data) {
         ? 'seat booked'
         : isLocked
           ? 'seat locked'
-          : `seat available${state.selectedSeat === num ? ' selected' : ''}`;
-      return `<div class="${cls}" data-seat="${num}">${num}</div>`;
+          : closed
+            ? 'seat closed'
+            : `seat available${state.selectedSeat === num ? ' selected' : ''}`;
+      return `<div class="${cls}" data-seat="${num}"${closed ? ' aria-disabled="true"' : ''}>${num}</div>`;
     })
     .join('');
+
+  if (closed) {
+    showBookingClosed();
+    return;
+  }
 
   elements.seatGrid.querySelectorAll('.seat.available').forEach(seatEl => {
     seatEl.addEventListener('click', async () => {
@@ -457,7 +469,7 @@ function renderSeats(data) {
           elements.bookingStatus.className = 'summary status-err';
           return;
         }
-        if (state.currentStep !== 'seats') return;
+        if (state.currentStep !== 'seats' || state.seatData?.bookingOpen === false) return;
         if (!(state.seatData?.availableSeats || []).includes(seatNumber)) {
           elements.bookingStatus.textContent = `Seat ${seatNumber} was just taken. Choose another seat.`;
           elements.bookingStatus.className = 'summary status-err';
@@ -490,6 +502,40 @@ function stopSeatPolling() {
     window.clearInterval(state.seatPoller);
     state.seatPoller = null;
   }
+}
+
+// Set by the server (BookingCutoffPolicy) when a trip is past its booking cutoff.
+const BOOKING_CLOSED_CODE = 'BOOKING_CLOSED';
+
+function bookingClosedMessage() {
+  const time = (state.selectedSchedule?.departureTime || '').slice(0, 5);
+  return time ? `Booking for this bus has closed (departs at ${time})` : 'Booking for this bus has closed';
+}
+
+// The trip no longer sells seats: stop polling, drop the pending seat (the server has already
+// released any hold) and leave the seat map read-only.
+function showBookingClosed() {
+  stopSeatPolling();
+  const message = bookingClosedMessage();
+  elements.seatGrid.querySelectorAll('.seat.available').forEach(seatEl => {
+    seatEl.classList.remove('available', 'selected');
+    seatEl.classList.add('closed');
+    seatEl.setAttribute('aria-disabled', 'true');
+  });
+  elements.seatSummary.textContent = message;
+  if (state.currentStep !== 'seats' && state.currentStep !== 'payment') return;
+
+  state.selectedSeat = null;
+  state.pendingTraveller = null;
+  state.paymentDraft = null;
+  elements.bookingForm.classList.add('hidden');
+  elements.bookingStatus.textContent = message;
+  elements.bookingStatus.className = 'summary status-err';
+  elements.paymentStatus.textContent = message;
+  elements.paymentStatus.className = 'summary status-err';
+  renderPaymentSummary();
+  refreshPaymentAction();
+  updateJourneySummary();
 }
 
 async function loadRoutes() {
@@ -555,7 +601,7 @@ async function loadSeats(scheduleId, activateStep = true, silent = false) {
     if (activateStep) {
       setFlowStep('seats', `Seat Selection Page ready for ${scheduleRouteLabel(state.selectedSchedule)}.`);
     }
-    if (activateStep || state.currentStep === 'seats') {
+    if ((activateStep || state.currentStep === 'seats') && data.bookingOpen !== false) {
       startSeatPolling();
     }
   } catch {
@@ -1140,6 +1186,10 @@ async function handlePaymentAction() {
   } catch (err) {
     elements.paymentStatus.textContent = err.message;
     elements.paymentStatus.className = 'summary status-err';
+    if (err.code === BOOKING_CLOSED_CODE) {
+      showBookingClosed();
+      if (state.selectedSchedule) await loadSeats(state.selectedSchedule.id, false, true);
+    }
   } finally {
     elements.paymentActionBtn.disabled = false;
     refreshPaymentAction();

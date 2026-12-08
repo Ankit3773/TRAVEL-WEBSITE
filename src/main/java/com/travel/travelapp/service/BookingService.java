@@ -18,6 +18,7 @@ import com.travel.travelapp.entity.PaymentStatus;
 import com.travel.travelapp.entity.RouteReview;
 import com.travel.travelapp.entity.TripSchedule;
 import com.travel.travelapp.exception.BadRequestException;
+import com.travel.travelapp.exception.BookingClosedException;
 import com.travel.travelapp.exception.ResourceNotFoundException;
 import com.travel.travelapp.exception.SeatAlreadyBookedException;
 import com.travel.travelapp.repository.BookingRepository;
@@ -61,6 +62,7 @@ public class BookingService {
     private final SeatRepository seatRepository;
     private final UserRepository userRepository;
     private final RouteReviewRepository routeReviewRepository;
+    private final BookingCutoffPolicy bookingCutoff;
 
     @Value("${app.booking.lock-minutes:5}")
     private long seatLockMinutes;
@@ -115,6 +117,8 @@ public class BookingService {
                 .bookedSeats(bookedSeats.stream().sorted().toList())
                 .lockedSeats(lockedSeats.stream().sorted().toList())
                 .availableSeats(availableSeats)
+                .bookingOpen(bookingCutoff.isOpen(schedule))
+                .bookingClosesAt(bookingCutoff.closesAt(schedule))
                 .build();
     }
 
@@ -125,7 +129,7 @@ public class BookingService {
 
         TripSchedule schedule = tripScheduleRepository.findByIdForUpdate(request.getTripScheduleId())
                 .orElseThrow(() -> new ResourceNotFoundException("Schedule not found"));
-        ensureWithinBookingWindow(schedule, now);
+        ensureBookable(schedule);
         AppUser user = requireUser(userEmail);
 
         List<Integer> requestedSeatNumbers = validateSeatNumbers(
@@ -155,7 +159,7 @@ public class BookingService {
         return toBookingResponse(saved);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = BookingClosedException.class)
     public BookingResponse confirmSeatLock(Long lockBookingId, String userEmail, boolean isAdmin) {
         LocalDateTime now = LocalDateTime.now();
         purgeExpiredLocks(now);
@@ -175,8 +179,9 @@ public class BookingService {
             throw new BadRequestException("Seat lock expired. Please lock seats again");
         }
 
-        tripScheduleRepository.findByIdForUpdate(booking.getTripSchedule().getId())
+        TripSchedule schedule = tripScheduleRepository.findByIdForUpdate(booking.getTripSchedule().getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Schedule not found"));
+        ensureOpenOrReleaseLock(booking, schedule);
 
         if (booking.getPaymentMode() == PaymentMode.ONLINE && booking.getPaymentStatus() != PaymentStatus.PAID) {
             throw new BadRequestException("Online payment is still pending for this seat lock");
@@ -196,7 +201,7 @@ public class BookingService {
 
         TripSchedule schedule = tripScheduleRepository.findByIdForUpdate(request.getTripScheduleId())
                 .orElseThrow(() -> new ResourceNotFoundException("Schedule not found"));
-        ensureWithinBookingWindow(schedule, now);
+        ensureBookable(schedule);
         AppUser user = requireUser(userEmail);
 
         List<Integer> requestedSeatNumbers = validateSeatNumbers(
@@ -226,13 +231,14 @@ public class BookingService {
         return toBookingResponse(saved);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = BookingClosedException.class)
     public PaymentCheckoutResponse createPaymentCheckout(Long bookingId, String userEmail, boolean isAdmin) {
         LocalDateTime now = LocalDateTime.now();
         purgeExpiredLocks(now);
 
         Booking booking = loadAccessibleBooking(bookingId, userEmail, isAdmin);
         ensureLockIsActiveForPayment(booking, now);
+        ensureOpenOrReleaseLock(booking, booking.getTripSchedule());
         if (booking.getPaymentMode() != PaymentMode.ONLINE) {
             throw new BadRequestException("Checkout is only available for ONLINE payments");
         }
@@ -264,6 +270,8 @@ public class BookingService {
         purgeExpiredLocks(now);
 
         Booking booking = loadAccessibleBooking(bookingId, userEmail, isAdmin);
+        // No departure cutoff here: a lock taken before the cutoff that is still unexpired has
+        // already been paid for at the gateway, so it must be confirmed, not refused.
         ensureLockIsActiveForPayment(booking, now);
         if (booking.getPaymentMode() != PaymentMode.ONLINE) {
             throw new BadRequestException("Only ONLINE bookings can be verified through payment checkout");
@@ -412,8 +420,21 @@ public class BookingService {
         return booking;
     }
 
-    // Enforce the booking horizon server-side so the API can't be used to book a
-    // trip outside the window even though search hides those trips from the UI.
+    // Enforce the booking horizon and the departure cutoff server-side, so the API can't be used
+    // to book a trip that search hides (outside the window, or departed / about to depart).
+    private void ensureBookable(TripSchedule schedule) {
+        ensureWithinBookingWindow(schedule, bookingCutoff.now());
+        bookingCutoff.ensureOpen(schedule);
+    }
+
+    /** Past the cutoff, a held seat is given back before refusing (callers don't roll this back). */
+    private void ensureOpenOrReleaseLock(Booking booking, TripSchedule schedule) {
+        if (!bookingCutoff.isOpen(schedule)) {
+            releaseLockInternal(booking);
+            bookingCutoff.ensureOpen(schedule);
+        }
+    }
+
     private void ensureWithinBookingWindow(TripSchedule schedule, LocalDateTime now) {
         LocalDate today = now.toLocalDate();
         LocalDate travelDate = schedule.getTravelDate();
