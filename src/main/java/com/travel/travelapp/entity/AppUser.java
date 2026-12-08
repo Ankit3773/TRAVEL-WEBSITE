@@ -12,6 +12,7 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.ColumnDefault;
 
 @Getter
 @Setter
@@ -52,6 +53,15 @@ public class AppUser {
     /** URL of the user's Google profile picture */
     @Column(length = 500)
     private String profilePicture;
+
+    /** Reserved for mobile login: +91XXXXXXXXXX. */
+    @Column(unique = true, length = 15)
+    private String phone;
+
+    /** True once the user proved the address (email code or Google). Existing rows default to false. */
+    @ColumnDefault("false")
+    @Column
+    private Boolean emailVerified = false;
 
     @Column(length = 120)
     @JsonIgnore

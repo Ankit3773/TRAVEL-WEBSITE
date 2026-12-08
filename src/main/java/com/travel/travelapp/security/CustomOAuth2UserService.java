@@ -59,6 +59,10 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
                 user.setProfilePicture(picture);
                 changed = true;
             }
+            if (!Boolean.TRUE.equals(user.getEmailVerified())) {
+                user.setEmailVerified(true);
+                changed = true;
+            }
             if (changed) userRepository.save(user);
             return user;
 
@@ -67,6 +71,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
             userRepository.findByEmailIgnoreCase(email).map(existing -> {
                 existing.setGoogleId(googleId);
                 existing.setProvider(AuthProvider.GOOGLE);
+                existing.setEmailVerified(true);
                 if (picture != null) existing.setProfilePicture(picture);
                 return userRepository.save(existing);
 
@@ -80,6 +85,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
                 fresh.setActive(true);
                 fresh.setProvider(AuthProvider.GOOGLE);
                 fresh.setGoogleId(googleId);
+                fresh.setEmailVerified(true);
                 fresh.setProfilePicture(picture);
                 AppUser saved = userRepository.save(fresh);
                 emailService.sendWelcomeEmail(saved.getEmail(), saved.getName());

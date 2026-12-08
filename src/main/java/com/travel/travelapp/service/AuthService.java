@@ -11,8 +11,10 @@ import com.travel.travelapp.dto.RegisterRequest;
 import com.travel.travelapp.dto.ResetPasswordRequest;
 import com.travel.travelapp.entity.AppUser;
 import com.travel.travelapp.entity.AuthProvider;
+import com.travel.travelapp.entity.OtpChannel;
 import com.travel.travelapp.entity.UserRole;
 import com.travel.travelapp.exception.BadRequestException;
+import com.travel.travelapp.exception.OtpVerificationException;
 import com.travel.travelapp.exception.ResourceNotFoundException;
 import com.travel.travelapp.repository.UserRepository;
 import com.travel.travelapp.security.JwtService;
@@ -37,6 +39,8 @@ public class AuthService {
     private final JwtService jwtService;
     private final GoogleIdentityService googleIdentityService;
     private final EmailService emailService;
+    private final OtpService otpService;
+    private final AuthRateLimiter rateLimiter;
 
     @Transactional
     public AuthResponse registerCustomer(RegisterRequest request) {
@@ -56,17 +60,74 @@ public class AuthService {
         return buildAuthResponse(saved);
     }
 
-    public AuthResponse login(LoginRequest request) {
+    /** Password login (the admin console). 5 failures per 15 min per email+IP lock it with 429. */
+    public AuthResponse login(LoginRequest request, String clientIp) {
         String normalizedEmail = request.getEmail().trim().toLowerCase();
-        AppUser user = userRepository.findByEmailIgnoreCase(normalizedEmail)
-                .orElseThrow(() -> new BadCredentialsException("Invalid email or password"));
+        rateLimiter.checkLoginAllowed(normalizedEmail, clientIp);
 
-        if (!Boolean.TRUE.equals(user.getActive())
-                || !passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
-            throw new BadCredentialsException("Invalid email or password");
+        try {
+            AppUser user = userRepository.findByEmailIgnoreCase(normalizedEmail)
+                    .orElseThrow(() -> new BadCredentialsException("Invalid email or password"));
+
+            if (!Boolean.TRUE.equals(user.getActive())
+                    || !passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+                throw new BadCredentialsException("Invalid email or password");
+            }
+
+            rateLimiter.clearLoginFailures(normalizedEmail, clientIp);
+            return buildAuthResponse(user);
+        } catch (BadCredentialsException ex) {
+            rateLimiter.recordLoginFailure(normalizedEmail, clientIp);
+            throw ex;
+        }
+    }
+
+    /**
+     * Email-code login: consumes the challenge and finds or creates the customer in one
+     * transaction. A wrong code must still commit its attempt count, hence noRollbackFor.
+     */
+    @Transactional(noRollbackFor = OtpVerificationException.class)
+    public AuthResponse loginWithOtp(UUID challengeId, String code) {
+        OtpService.VerifiedDestination verified = otpService.verifyCode(challengeId, code);
+        if (verified.channel() != OtpChannel.EMAIL) {
+            throw new BadRequestException("Mobile login is coming soon");
         }
 
-        return buildAuthResponse(user);
+        boolean[] isNewUser = {false};
+        AppUser user = userRepository.findByEmailIgnoreCase(verified.destination())
+                .orElseGet(() -> {
+                    isNewUser[0] = true;
+                    return createEmailCustomer(verified.destination());
+                });
+
+        if (user.getRole() == UserRole.ADMIN) {
+            throw new BadRequestException("Admin accounts sign in on the admin console");
+        }
+        if (!Boolean.TRUE.equals(user.getActive())) {
+            throw new BadRequestException("This account is disabled. Please contact support.");
+        }
+        if (!Boolean.TRUE.equals(user.getEmailVerified())) {
+            user.setEmailVerified(true);
+            user = userRepository.save(user);
+        }
+        if (isNewUser[0]) {
+            emailService.sendWelcomeEmail(user.getEmail(), user.getName());
+        }
+
+        return buildAuthResponse(user, isNewUser[0]);
+    }
+
+    /** "What should we call you?" — returns a fresh token because the JWT carries the name. */
+    @Transactional
+    public AuthResponse updateProfileName(String email, String rawName) {
+        String name = rawName == null ? "" : rawName.replaceAll("\\p{Cntrl}", "").trim().replaceAll("\\s+", " ");
+        if (name.isEmpty() || name.length() > 80) {
+            throw new BadRequestException("Please enter your name (up to 80 characters)");
+        }
+
+        AppUser user = getUserByEmail(email);
+        user.setName(name);
+        return buildAuthResponse(userRepository.save(user));
     }
 
     public AdminSetupStatusResponse getAdminSetupStatus() {
@@ -112,14 +173,19 @@ public class AuthService {
                     newUser.setActive(true);
                     newUser.setProvider(AuthProvider.GOOGLE);
                     newUser.setGoogleId(profile.subject());
+                    newUser.setEmailVerified(true);
                     return userRepository.save(newUser);
                 });
 
-        // Backfill provider/googleId for existing users who first used the GIS flow
-        if (user.getGoogleId() == null) {
-            user.setGoogleId(profile.subject());
-            user.setProvider(AuthProvider.GOOGLE);
-            userRepository.save(user);
+        // Backfill provider/googleId for existing users who first used the GIS flow.
+        // Google only issues credentials for verified emails (checked in GoogleIdentityService).
+        if (user.getGoogleId() == null || !Boolean.TRUE.equals(user.getEmailVerified())) {
+            if (user.getGoogleId() == null) {
+                user.setGoogleId(profile.subject());
+                user.setProvider(AuthProvider.GOOGLE);
+            }
+            user.setEmailVerified(true);
+            user = userRepository.save(user);
         }
 
         if (!Boolean.TRUE.equals(user.getActive())) {
@@ -176,6 +242,10 @@ public class AuthService {
     }
 
     private AuthResponse buildAuthResponse(AppUser user) {
+        return buildAuthResponse(user, null);
+    }
+
+    private AuthResponse buildAuthResponse(AppUser user, Boolean newUser) {
         return AuthResponse.builder()
                 .token(jwtService.generateToken(user))
                 .tokenType("Bearer")
@@ -183,19 +253,36 @@ public class AuthService {
                 .name(user.getName())
                 .email(user.getEmail())
                 .role(user.getRole())
+                .newUser(newUser)
                 .build();
+    }
+
+    private AppUser createEmailCustomer(String email) {
+        AppUser user = new AppUser();
+        user.setName(nameFromEmail(email, "Traveller"));
+        user.setEmail(email);
+        // No customer passwords: store a random one so the NOT NULL column stays valid.
+        user.setPasswordHash(passwordEncoder.encode(UUID.randomUUID().toString()));
+        user.setRole(UserRole.CUSTOMER);
+        user.setActive(true);
+        user.setEmailVerified(true);
+        return userRepository.save(user);
     }
 
     private String resolveGoogleDisplayName(GoogleIdentityService.GoogleProfile profile) {
         if (profile.name() != null && !profile.name().isBlank()) {
             return profile.name().trim();
         }
+        return nameFromEmail(profile.email(), "Google User");
+    }
 
-        int atIndex = profile.email().indexOf('@');
+    /** The email's local part, e.g. "ankit" for ankit@example.com. */
+    private static String nameFromEmail(String email, String fallback) {
+        int atIndex = email.indexOf('@');
         if (atIndex > 0) {
-            return profile.email().substring(0, atIndex);
+            String localPart = email.substring(0, atIndex);
+            return localPart.length() > 80 ? localPart.substring(0, 80) : localPart;
         }
-
-        return "Google User";
+        return fallback;
     }
 }
