@@ -1,6 +1,9 @@
 package com.travel.travelapp.controller;
 
+import com.travel.travelapp.service.OtpService;
+import com.travel.travelapp.service.TurnstileVerifier;
 import java.nio.charset.StandardCharsets;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
@@ -9,9 +12,13 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@RequiredArgsConstructor
 public class FrontendConfigController {
 
     private static final String GOOGLE_CLIENT_ID_PLACEHOLDER = "your-google-web-client-id.apps.googleusercontent.com";
+
+    private final TurnstileVerifier turnstileVerifier;
+    private final OtpService otpService;
 
     @Value("${app.frontend.api-base-url:}")
     private String apiBaseUrl;
@@ -39,7 +46,9 @@ public class FrontendConfigController {
                 + "showLocalAdminHint: " + showLocalAdminHint + ", "
                 + "localAdminEmail: " + toJsString(showLocalAdminHint ? normalize(adminEmail) : "") + ", "
                 + "localAdminPassword: " + toJsString(showLocalAdminHint ? normalize(adminPassword) : "") + ", "
-                + "bookingWindowDays: " + Math.max(bookingWindowDays, 1)
+                + "bookingWindowDays: " + Math.max(bookingWindowDays, 1) + ", "
+                + "turnstileSiteKey: " + toJsString(turnstileVerifier.publicSiteKey()) + ", "
+                + "smsEnabled: " + otpService.isSmsEnabled()
                 + "});";
 
         return ResponseEntity.ok()

@@ -20,6 +20,7 @@ required_vars=(
   DB_USERNAME
   DB_PASSWORD
   JWT_SECRET
+  APP_OTP_PEPPER
 )
 
 for var_name in "${required_vars[@]}"; do

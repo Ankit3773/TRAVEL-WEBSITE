@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -30,6 +31,32 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<Map<String, Object>> handleBadRequest(BadRequestException ex) {
         return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    @ExceptionHandler(GoneException.class)
+    public ResponseEntity<Map<String, Object>> handleGone(GoneException ex) {
+        return buildResponse(HttpStatus.GONE, ex.getMessage());
+    }
+
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<Map<String, Object>> handleTooManyRequests(TooManyRequestsException ex) {
+        Map<String, Object> body = buildBody(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage());
+        body.put("retryAfterSeconds", ex.getRetryAfterSeconds());
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()))
+                .body(body);
+    }
+
+    @ExceptionHandler(OtpVerificationException.class)
+    public ResponseEntity<Map<String, Object>> handleOtpVerification(OtpVerificationException ex) {
+        Map<String, Object> body = buildBody(HttpStatus.BAD_REQUEST, ex.getMessage());
+        body.put("attemptsLeft", ex.getAttemptsLeft());
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    @ExceptionHandler(OtpDeliveryException.class)
+    public ResponseEntity<Map<String, Object>> handleOtpDelivery(OtpDeliveryException ex) {
+        return buildResponse(HttpStatus.SERVICE_UNAVAILABLE, OtpDeliveryException.MESSAGE);
     }
 
     @ExceptionHandler(SeatAlreadyBookedException.class)
@@ -95,10 +122,14 @@ public class GlobalExceptionHandler {
     }
 
     private ResponseEntity<Map<String, Object>> buildResponse(HttpStatus status, String message) {
+        return ResponseEntity.status(status).body(buildBody(status, message));
+    }
+
+    private Map<String, Object> buildBody(HttpStatus status, String message) {
         Map<String, Object> body = new HashMap<>();
         body.put("timestamp", LocalDateTime.now());
         body.put("status", status.value());
         body.put("error", message);
-        return ResponseEntity.status(status).body(body);
+        return body;
     }
 }

@@ -16,9 +16,6 @@ const elements = {
   seatGrid: document.getElementById('seat-grid'),
   searchForm: document.getElementById('search-form'),
   searchStatus: document.getElementById('search-status'),
-  authStatus: document.getElementById('auth-status'),
-  forgotPanel: document.getElementById('forgot-password-panel'),
-  forgotStatus: document.getElementById('forgot-status'),
   bookingForm: document.getElementById('booking-form'),
   bookingStatus: document.getElementById('booking-status'),
   myBookings: document.getElementById('my-bookings'),
@@ -230,23 +227,6 @@ function getToken() {
   return localStorage.getItem('authToken');
 }
 
-function setAuth(data) {
-  localStorage.setItem('authToken', data.token);
-  localStorage.setItem('authUser', JSON.stringify(data));
-  updateAuthStatus();
-}
-
-function clearAuth() {
-  localStorage.removeItem('authToken');
-  localStorage.removeItem('authUser');
-  updateAuthStatus();
-}
-
-function showForgotStatus(message, isError = false) {
-  elements.forgotStatus.textContent = message;
-  elements.forgotStatus.className = `summary ${isError ? 'status-err' : 'status-ok'}`;
-}
-
 function normalizeBookingStatus(status) {
   return status === 'CONFIRMED' ? 'BOOKED' : status;
 }
@@ -289,14 +269,16 @@ function setFlowStep(step, statusMessage) {
       view.classList.toggle('active', stepName === step);
     }
 
-    const stepItem = elements.stepper.querySelector(`[data-step="${stepName}"]`);
+    const stepItem = elements.stepper?.querySelector(`[data-step="${stepName}"]`);
     if (!stepItem) return;
     stepItem.classList.remove('active', 'complete');
     if (index < currentIndex) stepItem.classList.add('complete');
     if (index === currentIndex) stepItem.classList.add('active');
   });
 
-  elements.flowStatus.textContent = statusMessage || flowMessageForStep(step);
+  if (elements.flowStatus) {
+    elements.flowStatus.textContent = statusMessage || flowMessageForStep(step);
+  }
   if (step !== 'seats') {
     stopSeatPolling();
   }
@@ -465,13 +447,25 @@ function renderSeats(data) {
     .join('');
 
   elements.seatGrid.querySelectorAll('.seat.available').forEach(seatEl => {
-    seatEl.addEventListener('click', () => {
+    seatEl.addEventListener('click', async () => {
+      const seatNumber = Number(seatEl.dataset.seat);
       if (!getToken()) {
-        elements.bookingStatus.textContent = 'Login first to continue to the seat selection step.';
-        elements.bookingStatus.className = 'summary status-err';
-        return;
+        // Log in (or sign up) in the modal, then carry on with this seat.
+        const user = window.NarayanAuth ? await window.NarayanAuth.requireLogin({ opener: seatEl }) : null;
+        if (!user) {
+          elements.bookingStatus.textContent = 'Log in to choose a seat.';
+          elements.bookingStatus.className = 'summary status-err';
+          return;
+        }
+        if (state.currentStep !== 'seats') return;
+        if (!(state.seatData?.availableSeats || []).includes(seatNumber)) {
+          elements.bookingStatus.textContent = `Seat ${seatNumber} was just taken. Choose another seat.`;
+          elements.bookingStatus.className = 'summary status-err';
+          renderSeats(state.seatData);
+          return;
+        }
       }
-      state.selectedSeat = Number(seatEl.dataset.seat);
+      state.selectedSeat = seatNumber;
       document.getElementById('book-seat').value = state.selectedSeat;
       elements.bookingForm.classList.remove('hidden');
       elements.bookingStatus.textContent = `Seat ${state.selectedSeat} selected. Fill traveller details to continue.`;
@@ -743,8 +737,9 @@ function renderMyBookings(pageData) {
 async function loadMyBookings(options = {}) {
   if (!getToken()) {
     state.myBookingsPage.page = 0;
-    elements.myBookingsSummary.textContent = 'Login to see your bookings.';
-    elements.myBookings.innerHTML = '<div class="item muted">Login to see your bookings.</div>';
+    elements.myBookingsSummary.textContent = 'Log in to see your bookings.';
+    elements.myBookings.innerHTML = '<div class="item muted">Log in to see your bookings. '
+      + '<button type="button" class="compact-btn" data-nt-open-login>Log in</button></div>';
     renderPagination(elements.myBookingsPagination, null, () => {});
     return;
   }
@@ -1009,40 +1004,31 @@ async function loadAdminDashboard() {
   ]);
 }
 
+function setHiddenById(id, hidden) {
+  document.getElementById(id)?.classList.toggle('hidden', hidden);
+}
+
+function showAdminLoginRequired() {
+  if (elements.adminBookingsSummary) elements.adminBookingsSummary.textContent = 'Admin login required.';
+  if (elements.adminBookings) elements.adminBookings.innerHTML = '<div class="item muted">Admin login required.</div>';
+  if (elements.adminTrendSummary) elements.adminTrendSummary.innerHTML = '<div class="item muted">Admin login required.</div>';
+  if (elements.adminTrendChart) elements.adminTrendChart.innerHTML = '';
+  if (elements.adminMonitoring) elements.adminMonitoring.innerHTML = '<div class="item muted">Admin login required.</div>';
+}
+
+/** Runs on load and whenever NarayanAuth reports a login, logout or profile change. */
 function updateAuthStatus() {
   const user = currentUser();
-  if (!user) {
-    elements.authStatus.textContent = 'Not logged in.';
-    elements.bookingForm.classList.add('hidden');
-    elements.adminPanel.classList.add('hidden');
-    document.getElementById('admin-marriage-panel').classList.add('hidden');
-    elements.adminBookingsSummary.textContent = 'Admin login required.';
-    elements.adminBookings.innerHTML = '<div class="item muted">Admin login required.</div>';
-    elements.adminTrendSummary.innerHTML = '<div class="item muted">Admin login required.</div>';
-    elements.adminTrendChart.innerHTML = '';
-    elements.adminMonitoring.innerHTML = '<div class="item muted">Admin login required.</div>';
-    loadMyBookings();
-    return;
-  }
-
-  elements.authStatus.textContent = `Logged in as ${user.name} (${user.role})`;
+  const admin = user?.role === 'ADMIN';
+  if (!user) elements.bookingForm?.classList.add('hidden');
+  ['admin-panel', 'admin-marriage-panel', 'admin-tourism-panel'].forEach(id => setHiddenById(id, !admin));
   loadMyBookings();
-  if (user.role === 'ADMIN') {
-    elements.adminPanel.classList.remove('hidden');
-    document.getElementById('admin-marriage-panel').classList.remove('hidden');
-    document.getElementById('admin-tourism-panel').classList.remove('hidden');
+  if (admin) {
     loadAdminDashboard();
     loadAdminMarriageInquiries();
     loadAdminTourismInquiries();
   } else {
-    document.getElementById('admin-marriage-panel').classList.add('hidden');
-    document.getElementById('admin-tourism-panel').classList.add('hidden');
-    elements.adminPanel.classList.add('hidden');
-    elements.adminBookingsSummary.textContent = 'Admin login required.';
-    elements.adminBookings.innerHTML = '<div class="item muted">Admin login required.</div>';
-    elements.adminTrendSummary.innerHTML = '<div class="item muted">Admin login required.</div>';
-    elements.adminTrendChart.innerHTML = '';
-    elements.adminMonitoring.innerHTML = '<div class="item muted">Admin login required.</div>';
+    showAdminLoginRequired();
   }
 }
 
@@ -1161,79 +1147,14 @@ async function handlePaymentAction() {
   }
 }
 
-document.getElementById('register-form').addEventListener('submit', async event => {
-  event.preventDefault();
-  try {
-    const payload = {
-      name: document.getElementById('reg-name').value.trim(),
-      email: document.getElementById('reg-email').value.trim(),
-      password: document.getElementById('reg-password').value
-    };
-    const data = await api('/api/auth/register', { method: 'POST', body: JSON.stringify(payload) });
-    setAuth(data);
-  } catch (err) {
-    alert(err.message);
-  }
-});
-
-document.getElementById('login-form').addEventListener('submit', async event => {
-  event.preventDefault();
-  try {
-    const payload = {
-      email: document.getElementById('login-email').value.trim(),
-      password: document.getElementById('login-password').value
-    };
-    const data = await api('/api/auth/login', { method: 'POST', body: JSON.stringify(payload) });
-    setAuth(data);
-  } catch (err) {
-    alert(err.message);
-  }
-});
-
-document.getElementById('forgot-toggle-btn').addEventListener('click', () => {
-  elements.forgotPanel.classList.toggle('hidden');
-  const loginEmail = document.getElementById('login-email').value.trim();
-  if (loginEmail) document.getElementById('forgot-email').value = loginEmail;
-  elements.forgotStatus.textContent = '';
-});
-
-document.getElementById('forgot-password-form').addEventListener('submit', async event => {
-  event.preventDefault();
-  try {
-    const payload = { email: document.getElementById('forgot-email').value.trim() };
-    const response = await api('/api/auth/forgot-password', { method: 'POST', body: JSON.stringify(payload) });
-    if (response.resetToken) {
-      document.getElementById('reset-token').value = response.resetToken;
-      showForgotStatus('Reset token generated. Use it below to set a new password.');
-    } else {
-      showForgotStatus(response.message || 'If the email exists, reset instructions have been generated.');
-    }
-  } catch (err) {
-    showForgotStatus(err.message, true);
-  }
-});
-
-document.getElementById('reset-password-form').addEventListener('submit', async event => {
-  event.preventDefault();
-  try {
-    const payload = {
-      token: document.getElementById('reset-token').value.trim(),
-      newPassword: document.getElementById('reset-new-password').value
-    };
-    const response = await api('/api/auth/reset-password', { method: 'POST', body: JSON.stringify(payload) });
-    showForgotStatus(response.message || 'Password updated successfully. You can login now.');
-    document.getElementById('login-password').value = '';
-    document.getElementById('reset-new-password').value = '';
-  } catch (err) {
-    showForgotStatus(err.message, true);
-  }
-});
-
-document.getElementById('logout-btn').addEventListener('click', async () => {
-  await releasePendingLock();
-  resetBookingFlow();
-  clearAuth();
-});
+if (window.NarayanAuth) {
+  window.NarayanAuth.onChange(() => updateAuthStatus());
+  // Free a held seat while the token still works, then start over.
+  window.NarayanAuth.beforeLogout(async () => {
+    await releasePendingLock();
+    resetBookingFlow();
+  });
+}
 
 if (elements.myBookingsStatus) {
   elements.myBookingsStatus.addEventListener('change', () => {
@@ -1460,7 +1381,7 @@ function switchMainTab(tabName) {
     btn.classList.toggle('active', btn.dataset.tab === tabName);
   });
   ['bus', 'marriage', 'tourism'].forEach(tab => {
-    document.getElementById(`tab-${tab}`).classList.toggle('hidden', tab !== tabName);
+    document.getElementById(`tab-${tab}`)?.classList.toggle('hidden', tab !== tabName);
   });
   if (tabName === 'marriage' && isAdmin()) loadAdminMarriageInquiries();
   if (tabName === 'tourism'  && isAdmin()) loadAdminTourismInquiries();
@@ -1485,6 +1406,7 @@ function marriageSeasonCheck(dateValue) {
 
 function renderMarriageCalcResult(km) {
   const result = document.getElementById('calc-result');
+  if (!result) return;
   if (!km || km < 1 || km > MARRIAGE_MAX_KM) {
     result.classList.add('hidden');
     return;
@@ -1494,17 +1416,18 @@ function renderMarriageCalcResult(km) {
   result.classList.remove('hidden');
 }
 
-document.getElementById('calc-distance').addEventListener('input', event => {
+document.getElementById('calc-distance')?.addEventListener('input', event => {
   renderMarriageCalcResult(Number(event.target.value));
 });
 
-document.getElementById('mar-distance').addEventListener('input', event => {
+document.getElementById('mar-distance')?.addEventListener('input', event => {
   const km = Number(event.target.value);
-  document.getElementById('calc-distance').value = km || '';
+  const calcDistance = document.getElementById('calc-distance');
+  if (calcDistance) calcDistance.value = km || '';
   renderMarriageCalcResult(km);
 });
 
-document.getElementById('mar-date').addEventListener('change', event => {
+document.getElementById('mar-date')?.addEventListener('change', event => {
   const hint = event.target.closest('label').querySelector('.field-hint');
   const ok = marriageSeasonCheck(event.target.value);
   if (hint) {
@@ -1515,7 +1438,7 @@ document.getElementById('mar-date').addEventListener('change', event => {
   }
 });
 
-document.getElementById('marriage-inquiry-form').addEventListener('submit', async event => {
+document.getElementById('marriage-inquiry-form')?.addEventListener('submit', async event => {
   event.preventDefault();
   const statusEl = document.getElementById('marriage-status');
   const dateValue = document.getElementById('mar-date').value;
@@ -1556,7 +1479,7 @@ document.getElementById('marriage-inquiry-form').addEventListener('submit', asyn
       `Estimated fare: Rs ${res.estimatedMinFare.toLocaleString('en-IN')} – Rs ${res.estimatedMaxFare.toLocaleString('en-IN')} (negotiable).`;
     statusEl.className = 'summary status-ok';
     event.target.reset();
-    document.getElementById('calc-result').classList.add('hidden');
+    document.getElementById('calc-result')?.classList.add('hidden');
     if (isAdmin()) loadAdminMarriageInquiries();
   } catch (err) {
     statusEl.textContent = err.message;
@@ -1590,7 +1513,7 @@ function renderAdminMarriageInquiries(inquiries) {
 }
 
 async function loadAdminMarriageInquiries() {
-  if (!isAdmin()) return;
+  if (!isAdmin() || !document.getElementById('admin-marriage-list')) return;
   try {
     const data = await api('/api/admin/marriage/inquiries', { auth: true });
     renderAdminMarriageInquiries(data);
@@ -1757,7 +1680,7 @@ function renderAdminTourismInquiries(inquiries) {
 }
 
 async function loadAdminTourismInquiries() {
-  if (!isAdmin()) return;
+  if (!isAdmin() || !document.getElementById('admin-tourism-list')) return;
   try {
     const data = await api('/api/admin/tourism/inquiries', { auth: true });
     renderAdminTourismInquiries(data);

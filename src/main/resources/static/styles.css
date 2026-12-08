@@ -1151,6 +1151,8 @@ select {
   }
 
   .layout {
+    /* minmax(0, …) lets the single column shrink below a child's min-content width */
+    grid-template-columns: minmax(0, 1fr);
     padding: 0 14px;
   }
 
@@ -1739,7 +1741,7 @@ select {
   }
 
   .tourism-booking-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1748,12 +1750,27 @@ select {
     grid-template-columns: 1fr;
   }
 
+  /* Three equal tabs that fit a 360px screen: icon above a label that may wrap */
+  .main-tab-nav {
+    width: 100%;
+    box-sizing: border-box;
+    gap: 4px;
+  }
+
   .main-tab-btn {
-    padding: 10px 16px;
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 8px 6px;
+    min-height: 44px;
   }
 
   .tab-label {
-    font-size: 0.88rem;
+    font-size: 0.8rem;
+    line-height: 1.2;
+    text-align: center;
   }
 }
 

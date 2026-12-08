@@ -1,0 +1,774 @@
+/*
+ * Narayan Travels — account button, account drawer and login modal.
+ * Every rule is scoped to .nt-* classes. The site's global `button` rule
+ * (orange gradient) is overridden explicitly where needed.
+ */
+
+.nt-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+body.nt-scroll-locked {
+  overflow: hidden;
+}
+
+/* These set their own display, which would otherwise beat the hidden attribute. */
+.nt-overlay[hidden],
+.nt-drawer[hidden],
+.nt-modal[hidden],
+.nt-captcha[hidden] {
+  display: none;
+}
+
+/* ── Shared buttons ─────────────────────────────────────────────── */
+
+.nt-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 20px;
+  border: none;
+  border-radius: 12px;
+  font: inherit;
+  font-weight: 800;
+  font-size: 16px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.nt-btn-primary {
+  width: 100%;
+  background: linear-gradient(90deg, var(--accent, #c95a11), #ec7e26);
+  color: #fff;
+}
+
+.nt-btn-primary:hover:not(:disabled) {
+  background: linear-gradient(90deg, var(--accent-strong, #a84206), var(--accent, #c95a11));
+}
+
+.nt-btn-primary:disabled {
+  background: #e7dccb;
+  color: #8a7d6b;
+  cursor: not-allowed;
+}
+
+.nt-btn-outline {
+  width: 100%;
+  background: #fff;
+  color: var(--ink, #1d2635);
+  border: 1px solid var(--line-strong, #cfb188);
+}
+
+.nt-btn.is-loading {
+  color: transparent !important;
+  pointer-events: none;
+}
+
+.nt-btn.is-loading::after {
+  content: "";
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.45);
+  border-top-color: #fff;
+  animation: nt-spin 0.8s linear infinite;
+}
+
+.nt-btn-outline.is-loading::after,
+.nt-menu-row.is-loading::after {
+  border-color: rgba(29, 38, 53, 0.2);
+  border-top-color: var(--accent, #c95a11);
+}
+
+.nt-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: var(--accent-strong, #a84206);
+  font: inherit;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.nt-link:hover {
+  color: var(--accent, #c95a11);
+}
+
+.nt-link.is-loading {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.nt-link:disabled {
+  color: var(--muted, #667085);
+  text-decoration: none;
+  cursor: default;
+}
+
+.nt-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line, #e4cfaf);
+  background: #fff;
+  color: var(--ink, #1d2635);
+  cursor: pointer;
+}
+
+.nt-icon-btn:hover {
+  background: #fbf3e8;
+}
+
+.nt-btn:focus-visible,
+.nt-link:focus-visible,
+.nt-icon-btn:focus-visible,
+.nt-account-btn:focus-visible,
+.nt-menu-row:focus-visible {
+  outline: 3px solid var(--deep-blue, #1f4f8f);
+  outline-offset: 2px;
+}
+
+.nt-icon {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+
+/* ── Account button (header) ────────────────────────────────────── */
+
+.nt-account-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 16px 0 6px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong, #cfb188);
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--ink, #1d2635);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.nt-account-btn:hover {
+  background: #fff;
+  border-color: var(--accent, #c95a11);
+}
+
+.nt-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #f4e6d2;
+  color: var(--accent-strong, #a84206);
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+
+.nt-avatar.is-initials {
+  background: linear-gradient(135deg, var(--accent, #c95a11), #ec7e26);
+  color: #fff;
+}
+
+.nt-avatar-lg {
+  width: 52px;
+  height: 52px;
+  font-size: 19px;
+}
+
+.nt-account-label {
+  max-width: 12ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Right side of the page header: the Account button above the page's own actions. */
+.nt-hero-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+@media (max-width: 1080px) {
+  .nt-hero-side {
+    align-items: flex-start;
+  }
+}
+
+/* Narrow screens stack the header, so pin the button to its top-right corner, beside the logo. */
+@media (max-width: 900px) {
+  .hero-bar {
+    position: relative;
+  }
+
+  .nt-header-account {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+  }
+}
+
+/* ── Overlay, drawer and modal shells ───────────────────────────── */
+
+.nt-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(29, 38, 53, 0.48);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.nt-overlay.is-open {
+  opacity: 1;
+}
+
+.nt-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1001;
+  display: flex;
+  flex-direction: column;
+  width: min(400px, 100vw);
+  background: var(--card-strong, #fffdf8);
+  box-shadow: -18px 0 40px rgba(62, 35, 8, 0.18);
+  transform: translateX(100%);
+  transition: transform 0.25s ease;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.nt-drawer.is-open {
+  transform: translateX(0);
+}
+
+.nt-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px 8px;
+}
+
+.nt-drawer-head h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.nt-drawer-body {
+  display: grid;
+  gap: 22px;
+  padding: 8px 18px 28px;
+}
+
+.nt-drawer-intro {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 18px;
+  border: 1px solid var(--line, #e4cfaf);
+  background: #fff;
+}
+
+.nt-drawer-intro h3 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.3;
+}
+
+.nt-drawer-intro p {
+  margin: 0;
+  color: var(--muted, #667085);
+}
+
+.nt-profile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.nt-profile-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.nt-profile-text strong {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.nt-profile-text span {
+  color: var(--muted, #667085);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.nt-menu-group h3 {
+  margin: 0 0 6px;
+  padding: 0 4px;
+  color: var(--muted, #667085);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.nt-menu-group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: 16px;
+  border: 1px solid var(--line, #e4cfaf);
+  background: #fff;
+  overflow: hidden;
+}
+
+.nt-menu-group li + li {
+  border-top: 1px solid #f1e4cf;
+}
+
+.nt-menu-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink, #1d2635);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.nt-menu-row:hover {
+  background: #fbf3e8;
+}
+
+.nt-menu-row .nt-icon {
+  color: var(--accent, #c95a11);
+}
+
+.nt-menu-row .nt-chevron {
+  margin-left: auto;
+  width: 18px;
+  height: 18px;
+  color: #a7987f;
+}
+
+.nt-menu-row span {
+  flex: 1;
+}
+
+.nt-menu-row.nt-danger,
+.nt-menu-row.nt-danger .nt-icon {
+  color: #b42318;
+}
+
+.nt-menu-row.is-loading::after {
+  content: "";
+  position: absolute;
+  right: 16px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 3px solid;
+  animation: nt-spin 0.8s linear infinite;
+}
+
+.nt-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 1001;
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 24px;
+  background: var(--card-strong, #fffdf8);
+  box-shadow: 0 24px 60px rgba(29, 38, 53, 0.28);
+  transform: translate(-50%, calc(-50% + 16px));
+  opacity: 0;
+  transition: transform 0.22s ease, opacity 0.22s ease;
+}
+
+.nt-modal.is-open {
+  transform: translate(-50%, -50%);
+  opacity: 1;
+}
+
+.nt-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px 0 22px;
+}
+
+.nt-modal-title {
+  margin: 0;
+  color: var(--muted, #667085);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.nt-modal-body {
+  display: grid;
+  gap: 14px;
+  padding: 6px 22px 22px;
+}
+
+.nt-step {
+  display: grid;
+  gap: 14px;
+}
+
+.nt-step-heading {
+  margin: 4px 0 0;
+  font-size: 26px;
+  line-height: 1.2;
+}
+
+.nt-step-text {
+  margin: 0;
+  color: #475467;
+  line-height: 1.5;
+}
+
+.nt-step-text strong {
+  color: var(--ink, #1d2635);
+  overflow-wrap: anywhere;
+}
+
+/* ── Floating-label field ───────────────────────────────────────── */
+
+.nt-field {
+  display: grid;
+  gap: 6px;
+}
+
+.nt-input-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.nt-float {
+  position: relative;
+  flex: 1;
+}
+
+.nt-input {
+  width: 100%;
+  height: 56px;
+  padding: 22px 14px 6px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line-strong, #cfb188);
+  background: #fff;
+  color: var(--ink, #1d2635);
+  font: inherit;
+  font-size: 17px;
+}
+
+.nt-input:focus {
+  outline: none;
+  border-color: var(--accent, #c95a11);
+  box-shadow: 0 0 0 3px rgba(201, 90, 17, 0.18);
+}
+
+.nt-input[aria-invalid="true"] {
+  border-color: #d92d20;
+}
+
+.nt-input[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 3px rgba(217, 45, 32, 0.16);
+}
+
+.nt-float label {
+  position: absolute;
+  top: 17px;
+  left: 15px;
+  display: block;
+  color: var(--muted, #667085);
+  font-size: 16px;
+  font-weight: 600;
+  pointer-events: none;
+  transform-origin: left top;
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.nt-input:focus + label,
+.nt-input:not(:placeholder-shown) + label {
+  transform: translateY(-10px) scale(0.78);
+}
+
+.nt-input:focus + label {
+  color: var(--accent-strong, #a84206);
+}
+
+.nt-input[aria-invalid="true"] + label {
+  color: #b42318;
+}
+
+.nt-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line-strong, #cfb188);
+  background: #fbf3e8;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.nt-field-error,
+.nt-form-error {
+  margin: 0;
+  color: #b42318;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.nt-field-error:empty,
+.nt-form-error:empty {
+  display: none;
+}
+
+.nt-row-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: -6px 0 -6px;
+  color: #475467;
+  font-size: 15px;
+}
+
+/* ── One-time code: one input drawn as six boxes ────────────────── */
+
+.nt-otp {
+  position: relative;
+}
+
+.nt-otp-boxes {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+
+.nt-otp-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 56px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line-strong, #cfb188);
+  background: #fff;
+  font-size: 24px;
+  font-weight: 900;
+}
+
+.nt-otp:focus-within .nt-otp-box.is-active {
+  border-color: var(--accent, #c95a11);
+  box-shadow: 0 0 0 3px rgba(201, 90, 17, 0.18);
+}
+
+.nt-otp.is-invalid .nt-otp-box {
+  border-color: #d92d20;
+}
+
+.nt-otp-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font-size: 16px;
+  letter-spacing: 1em;
+  opacity: 0.01;
+  cursor: text;
+}
+
+.nt-otp-input:focus {
+  outline: none;
+}
+
+/* ── Divider, Google, captcha, legal ────────────────────────────── */
+
+.nt-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted, #667085);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.nt-divider::before,
+.nt-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line, #e4cfaf);
+}
+
+.nt-google {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+}
+
+.nt-google .nt-btn-outline {
+  font-weight: 700;
+}
+
+.nt-google-mark {
+  width: 20px;
+  height: 20px;
+}
+
+.nt-captcha:empty {
+  display: none;
+}
+
+.nt-captcha {
+  display: flex;
+  justify-content: center;
+}
+
+.nt-legal {
+  margin: 4px 0 0;
+  color: var(--muted, #667085);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.nt-legal a {
+  color: var(--ink, #1d2635);
+  font-weight: 700;
+}
+
+/* ── Toast ──────────────────────────────────────────────────────── */
+
+.nt-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 1100;
+  max-width: calc(100vw - 32px);
+  padding: 14px 20px;
+  border-radius: 14px;
+  background: var(--ink, #1d2635);
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 12px 30px rgba(29, 38, 53, 0.3);
+  transform: translate(-50%, 20px);
+  opacity: 0;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+  pointer-events: none;
+}
+
+.nt-toast.is-visible {
+  transform: translate(-50%, 0);
+  opacity: 1;
+}
+
+/* ── Small screens: the modal becomes a bottom sheet ────────────── */
+
+@media (max-width: 599px) {
+  .nt-modal {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-height: 92vh;
+    border-radius: 22px 22px 0 0;
+    transform: translateY(100%);
+    opacity: 1;
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
+
+  .nt-modal.is-open {
+    transform: translateY(0);
+  }
+
+  .nt-step-heading {
+    font-size: 23px;
+  }
+
+  .nt-otp-boxes {
+    gap: 6px;
+  }
+
+  .nt-account-label {
+    max-width: 9ch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nt-overlay,
+  .nt-drawer,
+  .nt-modal,
+  .nt-toast,
+  .nt-float label {
+    transition: none;
+  }
+
+  .nt-btn.is-loading::after,
+  .nt-menu-row.is-loading::after {
+    animation-duration: 2.4s;
+  }
+}
+
+@keyframes nt-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

@@ -8,14 +8,23 @@ import com.travel.travelapp.dto.ForgotPasswordResponse;
 import com.travel.travelapp.dto.GoogleAuthRequest;
 import com.travel.travelapp.dto.LoginRequest;
 import com.travel.travelapp.dto.MessageResponse;
-import com.travel.travelapp.dto.RegisterRequest;
+import com.travel.travelapp.dto.OtpRequest;
+import com.travel.travelapp.dto.OtpRequestResponse;
+import com.travel.travelapp.dto.OtpVerifyRequest;
 import com.travel.travelapp.dto.ResetPasswordRequest;
+import com.travel.travelapp.dto.UpdateProfileRequest;
+import com.travel.travelapp.exception.GoneException;
+import com.travel.travelapp.service.AuthRateLimiter;
 import com.travel.travelapp.service.AuthService;
+import com.travel.travelapp.service.OtpService;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -29,16 +38,42 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+    private final OtpService otpService;
+    private final AuthRateLimiter rateLimiter;
 
+    /**
+     * Password sign-up is closed: it let anyone claim an email address they don't own.
+     * New customers get an account the first time they verify an email code.
+     */
     @PostMapping("/register")
-    @ResponseStatus(HttpStatus.CREATED)
-    public AuthResponse register(@Valid @RequestBody RegisterRequest request) {
-        return authService.registerCustomer(request);
+    public void register() {
+        throw new GoneException("Sign up with an email code instead");
     }
 
     @PostMapping("/login")
-    public AuthResponse login(@Valid @RequestBody LoginRequest request) {
-        return authService.login(request);
+    public AuthResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
+        return authService.login(request, httpRequest.getRemoteAddr());
+    }
+
+    /** Sends a 6-digit login code. Same response whether or not an account exists. */
+    @PostMapping("/otp/request")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public OtpRequestResponse requestOtp(@Valid @RequestBody OtpRequest request, HttpServletRequest httpRequest) {
+        return otpService.requestCode(
+                request.getChannel(), request.getDestination(), request.getCaptchaToken(), httpRequest.getRemoteAddr());
+    }
+
+    /** Checks the code; logs in, creating a customer account on first use. */
+    @PostMapping("/otp/verify")
+    public AuthResponse verifyOtp(@Valid @RequestBody OtpVerifyRequest request, HttpServletRequest httpRequest) {
+        rateLimiter.acquireOtpVerifyForIp(httpRequest.getRemoteAddr());
+        return authService.loginWithOtp(request.getChallengeId(), request.getCode());
+    }
+
+    /** Authenticated (see SecurityConfig). Used by the "What should we call you?" step. */
+    @PatchMapping("/profile")
+    public AuthResponse updateProfile(@Valid @RequestBody UpdateProfileRequest request, Authentication authentication) {
+        return authService.updateProfileName(authentication.getName(), request.getName());
     }
 
     @GetMapping("/admin-setup-status")

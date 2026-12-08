@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Narayan Travels - Travel Experience</title>
   <link rel="icon" type="image/png" href="/logo-narayan-travels.png?v=2" />
-  <link rel="stylesheet" href="/styles.css?v=20260313-9" />
+  <link rel="stylesheet" href="/styles.css?v=20261209-1" />
+  <link rel="stylesheet" href="/auth-ui.css?v=1" />
 </head>
 <body data-page="experience">
   <div class="bg-shape bg-shape-1"></div>
@@ -25,9 +26,17 @@
           <p class="hero-note">A stronger experience page makes the website look like a transport brand with real operating standards.</p>
         </div>
       </div>
-      <div class="hero-actions page-cta-group">
-        <a class="ghost-btn" href="/results.html">Start Booking</a>
-        <a class="ghost-btn" href="/routes-guide.html">View Routes</a>
+      <div class="nt-hero-side">
+        <div class="nt-header-account">
+          <button type="button" class="nt-account-btn" data-nt-account-btn aria-label="Account menu">
+            <span class="nt-avatar" aria-hidden="true"></span>
+            <span class="nt-account-label">Account</span>
+          </button>
+        </div>
+        <div class="hero-actions page-cta-group">
+          <a class="ghost-btn" href="/results.html">Start Booking</a>
+          <a class="ghost-btn" href="/routes-guide.html">View Routes</a>
+        </div>
       </div>
     </div>
   </header>
@@ -39,7 +48,6 @@
       <a class="site-nav-link is-active" href="/experience.html">Travel Experience</a>
       <a class="site-nav-link" href="/help-center.html">Help Center</a>
       <a class="site-nav-link" href="/results.html">Book Now</a>
-      <a class="site-nav-link" href="/login.html">Customer Login</a>
     </div>
   </section>
 
@@ -223,5 +231,7 @@
       <p class="footer-warning-mini">All content, design, and code on this site are protected by copyright. Unauthorized use is prohibited.</p>
     </div>
   </footer>
+  <script src="/config.js"></script>
+  <script src="/auth-ui.js?v=1"></script>
 </body>
 </html>

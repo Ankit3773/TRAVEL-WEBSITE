@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NARAYAN TRAVELS</title>
   <link rel="icon" type="image/png" href="/logo-narayan-travels.png?v=2" />
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/styles.css?v=20261209-1" />
+  <link rel="stylesheet" href="/auth-ui.css?v=1" />
 </head>
 <body>
   <div class="bg-shape bg-shape-1"></div>
@@ -22,10 +23,18 @@
           <p class="subtitle">Book regular bus routes or charter a bus for your wedding baraat.</p>
         </div>
       </div>
-      <div class="hero-badges">
-        <span class="hero-pill">Bihar routes</span>
-        <span class="hero-pill">Seat polling enabled</span>
-        <span class="hero-pill">Marriage charter</span>
+      <div class="nt-hero-side">
+        <div class="nt-header-account">
+          <button type="button" class="nt-account-btn" data-nt-account-btn aria-label="Account menu">
+            <span class="nt-avatar" aria-hidden="true"></span>
+            <span class="nt-account-label">Account</span>
+          </button>
+        </div>
+        <div class="hero-badges">
+          <span class="hero-pill">Bihar routes</span>
+          <span class="hero-pill">Seat polling enabled</span>
+          <span class="hero-pill">Marriage charter</span>
+        </div>
       </div>
     </div>
   </header>
@@ -269,51 +278,7 @@
         </div>
       </section>
 
-      <section class="card">
-        <div class="section-head">
-          <div>
-            <p class="section-tag">Customer Access</p>
-            <h2>Register, login, and recover password</h2>
-          </div>
-        </div>
-        <div class="auth-grid">
-          <form id="register-form" class="form auth-form">
-            <h3>Register</h3>
-            <label>Name<input id="reg-name" type="text" autocomplete="name" required /></label>
-            <label>Email<input id="reg-email" type="email" autocomplete="email" required /></label>
-            <label>Password<input id="reg-password" type="password" autocomplete="new-password" minlength="6" required /></label>
-            <button type="submit">Create Account</button>
-          </form>
-
-          <form id="login-form" class="form auth-form">
-            <h3>Login</h3>
-            <label>Email<input id="login-email" type="email" autocomplete="email" required /></label>
-            <label>Password<input id="login-password" type="password" autocomplete="current-password" required /></label>
-            <button type="submit">Login</button>
-            <button id="forgot-toggle-btn" type="button" class="secondary">Forgot Password</button>
-            <button id="logout-btn" type="button" class="secondary">Logout</button>
-          </form>
-        </div>
-
-        <div id="forgot-password-panel" class="forgot-panel hidden">
-          <form id="forgot-password-form" class="form auth-form">
-            <h3>Forgot Password</h3>
-            <label>Email<input id="forgot-email" type="email" required /></label>
-            <button type="submit">Generate Reset Token</button>
-          </form>
-
-          <form id="reset-password-form" class="form auth-form">
-            <h3>Reset Password</h3>
-            <label>Reset Token<input id="reset-token" type="text" required /></label>
-            <label>New Password<input id="reset-new-password" type="password" minlength="6" required /></label>
-            <button type="submit">Update Password</button>
-          </form>
-        </div>
-        <div id="forgot-status" class="summary"></div>
-        <div id="auth-status" class="summary">Not logged in.</div>
-      </section>
-
-      <section class="card">
+      <section class="card" id="my-bookings-section">
         <div class="section-head section-head-split">
           <div>
             <p class="section-tag">Customer History</p>
@@ -721,6 +686,7 @@
   </main>
 
   <script src="/config.js"></script>
-  <script src="/app.js"></script>
+  <script src="/auth-ui.js?v=1"></script>
+  <script src="/app.js?v=20261209-1"></script>
 </body>
 </html>

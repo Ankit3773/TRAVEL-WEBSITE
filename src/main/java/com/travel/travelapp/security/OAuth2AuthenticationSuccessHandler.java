@@ -47,6 +47,9 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
 
         String token = jwtService.generateToken(user);
 
+        // TODO: The JWT in the URL can leak through browser history, logs and the Referer header.
+        // Replace it with a one-time code: redirect with ?code=<random, single-use, ~60 s TTL>
+        // and have the frontend exchange it for the JWT via a POST endpoint.
         String target = UriComponentsBuilder.fromUriString(redirectUri)
                 .queryParam("token", URLEncoder.encode(token, StandardCharsets.UTF_8))
                 .build().toUriString();
