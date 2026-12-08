@@ -269,14 +269,16 @@ function setFlowStep(step, statusMessage) {
       view.classList.toggle('active', stepName === step);
     }
 
-    const stepItem = elements.stepper.querySelector(`[data-step="${stepName}"]`);
+    const stepItem = elements.stepper?.querySelector(`[data-step="${stepName}"]`);
     if (!stepItem) return;
     stepItem.classList.remove('active', 'complete');
     if (index < currentIndex) stepItem.classList.add('complete');
     if (index === currentIndex) stepItem.classList.add('active');
   });
 
-  elements.flowStatus.textContent = statusMessage || flowMessageForStep(step);
+  if (elements.flowStatus) {
+    elements.flowStatus.textContent = statusMessage || flowMessageForStep(step);
+  }
   if (step !== 'seats') {
     stopSeatPolling();
   }
@@ -1379,7 +1381,7 @@ function switchMainTab(tabName) {
     btn.classList.toggle('active', btn.dataset.tab === tabName);
   });
   ['bus', 'marriage', 'tourism'].forEach(tab => {
-    document.getElementById(`tab-${tab}`).classList.toggle('hidden', tab !== tabName);
+    document.getElementById(`tab-${tab}`)?.classList.toggle('hidden', tab !== tabName);
   });
   if (tabName === 'marriage' && isAdmin()) loadAdminMarriageInquiries();
   if (tabName === 'tourism'  && isAdmin()) loadAdminTourismInquiries();
@@ -1404,6 +1406,7 @@ function marriageSeasonCheck(dateValue) {
 
 function renderMarriageCalcResult(km) {
   const result = document.getElementById('calc-result');
+  if (!result) return;
   if (!km || km < 1 || km > MARRIAGE_MAX_KM) {
     result.classList.add('hidden');
     return;
@@ -1413,17 +1416,18 @@ function renderMarriageCalcResult(km) {
   result.classList.remove('hidden');
 }
 
-document.getElementById('calc-distance').addEventListener('input', event => {
+document.getElementById('calc-distance')?.addEventListener('input', event => {
   renderMarriageCalcResult(Number(event.target.value));
 });
 
-document.getElementById('mar-distance').addEventListener('input', event => {
+document.getElementById('mar-distance')?.addEventListener('input', event => {
   const km = Number(event.target.value);
-  document.getElementById('calc-distance').value = km || '';
+  const calcDistance = document.getElementById('calc-distance');
+  if (calcDistance) calcDistance.value = km || '';
   renderMarriageCalcResult(km);
 });
 
-document.getElementById('mar-date').addEventListener('change', event => {
+document.getElementById('mar-date')?.addEventListener('change', event => {
   const hint = event.target.closest('label').querySelector('.field-hint');
   const ok = marriageSeasonCheck(event.target.value);
   if (hint) {
@@ -1434,7 +1438,7 @@ document.getElementById('mar-date').addEventListener('change', event => {
   }
 });
 
-document.getElementById('marriage-inquiry-form').addEventListener('submit', async event => {
+document.getElementById('marriage-inquiry-form')?.addEventListener('submit', async event => {
   event.preventDefault();
   const statusEl = document.getElementById('marriage-status');
   const dateValue = document.getElementById('mar-date').value;
@@ -1475,7 +1479,7 @@ document.getElementById('marriage-inquiry-form').addEventListener('submit', asyn
       `Estimated fare: Rs ${res.estimatedMinFare.toLocaleString('en-IN')} – Rs ${res.estimatedMaxFare.toLocaleString('en-IN')} (negotiable).`;
     statusEl.className = 'summary status-ok';
     event.target.reset();
-    document.getElementById('calc-result').classList.add('hidden');
+    document.getElementById('calc-result')?.classList.add('hidden');
     if (isAdmin()) loadAdminMarriageInquiries();
   } catch (err) {
     statusEl.textContent = err.message;
@@ -1509,7 +1513,7 @@ function renderAdminMarriageInquiries(inquiries) {
 }
 
 async function loadAdminMarriageInquiries() {
-  if (!isAdmin()) return;
+  if (!isAdmin() || !document.getElementById('admin-marriage-list')) return;
   try {
     const data = await api('/api/admin/marriage/inquiries', { auth: true });
     renderAdminMarriageInquiries(data);
@@ -1676,7 +1680,7 @@ function renderAdminTourismInquiries(inquiries) {
 }
 
 async function loadAdminTourismInquiries() {
-  if (!isAdmin()) return;
+  if (!isAdmin() || !document.getElementById('admin-tourism-list')) return;
   try {
     const data = await api('/api/admin/tourism/inquiries', { auth: true });
     renderAdminTourismInquiries(data);
